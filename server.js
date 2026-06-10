@@ -16,7 +16,7 @@ const path = require("path");
 const PORT = process.env.PORT || 3000;
 const DATA_DIR = process.env.DATA_DIR
   ? path.resolve(process.env.DATA_DIR)
-  : (process.env.RENDER ? "/data" : path.join(__dirname, "data"));
+  : (process.env.RENDER || process.env.RENDER_SERVICE_ID ? "/data" : path.join(__dirname, "data"));
 const DB_FILE = path.join(DATA_DIR, "db.json");
 const BACKUP_FILE = path.join(DATA_DIR, "db.backup.json");
 const LEGACY_DB_FILE = path.join(__dirname, "data", "db.json");
@@ -118,7 +118,10 @@ function loadDb() {
       console.warn("Kunne ikke migrere gammel database.", err.message);
     }
   }
-  const adminCode = envAdminCode || genCode().toUpperCase();
+  const adminCode = getAdminCodeFallback();
+  if (!envAdminCode && !process.env.DATA_DIR && (process.env.RENDER || process.env.RENDER_SERVICE_ID)) {
+    console.warn("Ingen persistente data-mapper er satt for Render; data vil bli borte ved ny deploy/restart uten /data-disk.");
+  }
   db = {
     meta: {
       adminCode,
@@ -146,6 +149,13 @@ function genCode() {
   let s = "";
   for (let i = 0; i < 6; i++) s += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
   return s;
+}
+function getAdminCodeFallback() {
+  const envAdminCode = (process.env.ADMIN_CODE || "").toUpperCase().trim();
+  if (envAdminCode) return envAdminCode;
+  const service = (process.env.RENDER_SERVICE_NAME || process.env.HOSTNAME || "").replace(/[^A-Z0-9]/gi, "").toUpperCase();
+  if (service) return service.slice(0, 6);
+  return genCode().toUpperCase();
 }
 const norm = (s) => (s || "").trim().toLowerCase();
 
