@@ -521,12 +521,17 @@ app.post("/api/admin/sync", requireAuth, requireAdmin, async (req, res) => {
 });
 
 loadDb();
-const server = app.listen(PORT, () => console.log(`VM-tippet kjører på http://localhost:${PORT}`));
-server.on("error", (err) => {
-  if (err.code === "EADDRINUSE") {
-    console.error(`Port ${PORT} er allerede i bruk. Stopp den eksisterende prosessen eller endre PORT.`);
-    process.exit(1);
-  } else {
-    throw err;
-  }
-});
+function startServer(port) {
+  const server = app.listen(port, () => console.log(`VM-tippet kjører på http://localhost:${server.address().port}`));
+  server.on("error", (err) => {
+    if (err.code === "EADDRINUSE") {
+      const nextPort = Number(port) + 1;
+      console.warn(`Port ${port} er opptatt. Prøver ${nextPort} i stedet...`);
+      server.close(() => startServer(nextPort));
+    } else {
+      throw err;
+    }
+  });
+}
+
+startServer(PORT);
