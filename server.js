@@ -14,10 +14,7 @@ const fs = require("fs");
 const path = require("path");
 
 const PORT = process.env.PORT || 3000;
-const IS_RENDER = Boolean(process.env.RENDER || process.env.RENDER_SERVICE_ID);
-const DATA_DIR = process.env.DATA_DIR
-  ? path.resolve(process.env.DATA_DIR)
-  : (IS_RENDER ? "/data" : path.join(__dirname, "data"));
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
 const DB_FILE = path.join(DATA_DIR, "db.json");
 const BACKUP_FILE = path.join(DATA_DIR, "db.backup.json");
 const LEGACY_DB_FILE = path.join(__dirname, "data", "db.json");
@@ -119,10 +116,7 @@ function loadDb() {
       console.warn("Kunne ikke migrere gammel database.", err.message);
     }
   }
-  const adminCode = getAdminCodeFallback();
-  if (!envAdminCode && !process.env.DATA_DIR && (process.env.RENDER || process.env.RENDER_SERVICE_ID)) {
-    console.warn("Ingen persistente data-mapper er satt for Render; data vil bli borte ved ny deploy/restart uten /data-disk.");
-  }
+  const adminCode = envAdminCode || genCode().toUpperCase();
   db = {
     meta: {
       adminCode,
@@ -150,13 +144,6 @@ function genCode() {
   let s = "";
   for (let i = 0; i < 6; i++) s += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
   return s;
-}
-function getAdminCodeFallback() {
-  const envAdminCode = (process.env.ADMIN_CODE || "").toUpperCase().trim();
-  if (envAdminCode) return envAdminCode;
-  const service = (process.env.RENDER_SERVICE_NAME || process.env.HOSTNAME || "").replace(/[^A-Z0-9]/gi, "").toUpperCase();
-  if (service) return service.slice(0, 6);
-  return genCode().toUpperCase();
 }
 const norm = (s) => (s || "").trim().toLowerCase();
 
@@ -522,20 +509,4 @@ app.post("/api/admin/sync", requireAuth, requireAdmin, async (req, res) => {
 });
 
 loadDb();
-function startServer(port) {
-  const host = IS_RENDER ? "0.0.0.0" : "127.0.0.1";
-  const server = app.listen(port, host, () => {
-    const actualPort = server.address().port;
-    console.log(`VM-tippet kjører på http://${host}:${actualPort}`);
-  });
-  server.on("error", (err) => {
-    if (err.code === "EADDRINUSE") {
-      console.error(`Port ${port} er opptatt. Endre PORT eller stans den andre prosessen.`);
-      process.exit(1);
-    } else {
-      throw err;
-    }
-  });
-}
-
-startServer(PORT);
+app.listen(PORT, () => console.log(`VM-tippet kjører på http://localhost:${PORT}`));
