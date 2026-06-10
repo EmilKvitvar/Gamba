@@ -415,13 +415,17 @@ h1.title {
 /* ---------- BRACKET (sluttspilltreet) ---------- */
 .bracket-scroll {
   overflow-x: auto;
-  overflow-y: auto;
+  /* VIKTIG: hidden, ikke auto – ellers «spiser» boksen vertikale sveip på
+     mobil og siden lar seg ikke bla nedover. Vertikal scrolling skal gå
+     til selve siden. */
+  overflow-y: hidden;
   margin: 8px -14px;
   padding: 8px 14px 16px;
   -webkit-overflow-scrolling: touch;
   cursor: grab;
   user-select: none;
   touch-action: pan-x pan-y;
+  overscroll-behavior-x: contain;
 }
 
 .bracket-scroll.dragging {

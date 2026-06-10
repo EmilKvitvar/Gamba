@@ -73,19 +73,47 @@ const BRACKET_R = { r32: [76, 78, 79, 80, 86, 88, 85, 87], r16: [91, 92, 95, 96]
 const AWARDS = [
   {
     key: "ts", label: "Toppscorer", icon: "⚽",
-    opts: ["Kylian Mbappé", "Erling Haaland", "Harry Kane", "Lamine Yamal", "Vinícius Júnior", "Julián Álvarez", "Lionel Messi", "Memphis Depay", "Christian Pulisic", "Cody Gakpo", "Marcus Rashford", "Antoine Griezmann"]
+    opts: [
+      { n: "Kylian Mbappé", t: "fra" }, { n: "Erling Haaland", t: "nor" },
+      { n: "Harry Kane", t: "eng" }, { n: "Lamine Yamal", t: "esp" },
+      { n: "Vinícius Júnior", t: "bra" }, { n: "Julián Álvarez", t: "arg" },
+      { n: "Lionel Messi", t: "arg" }, { n: "Bruno Fernandes", t: "por" },
+      { n: "Memphis Depay", t: "ned" }, { n: "Christian Pulisic", t: "usa" },
+      { n: "Cody Gakpo", t: "ned" }, { n: "Marcus Rashford", t: "eng" },
+      { n: "Antoine Griezmann", t: "fra" },
+    ]
   },
   {
     key: "gg", label: "Golden Glove (beste keeper)", icon: "🧤",
-    opts: ["Emiliano Martínez", "Unai Simón", "Alisson Becker", "Mike Maignan", "Thibaut Courtois", "Jordan Pickford", "Diogo Costa", "Yann Sommer", "Marc-André ter Stegen", "Gregor Kobel"]
+    opts: [
+      { n: "Emiliano Martínez", t: "arg" }, { n: "Unai Simón", t: "esp" },
+      { n: "Alisson Becker", t: "bra" }, { n: "Mike Maignan", t: "fra" },
+      { n: "Thibaut Courtois", t: "bel" }, { n: "Jordan Pickford", t: "eng" },
+      { n: "Diogo Costa", t: "por" }, { n: "Yann Sommer", t: "sui" },
+      { n: "Gregor Kobel", t: "sui" },
+    ]
   },
   {
     key: "mvp", label: "Turneringens spiller", icon: "⭐",
-    opts: ["Kylian Mbappé", "Lamine Yamal", "Jude Bellingham", "Lionel Messi", "Erling Haaland", "Vinícius Júnior", "Pedri", "Jamal Musiala", "Florian Wirtz", "Martin Ødegaard", "Harry Kane", "Rodri"]
+    opts: [
+      { n: "Kylian Mbappé", t: "fra" }, { n: "Lamine Yamal", t: "esp" },
+      { n: "Jude Bellingham", t: "eng" }, { n: "Lionel Messi", t: "arg" },
+      { n: "Erling Haaland", t: "nor" }, { n: "Vinícius Júnior", t: "bra" },
+      { n: "Bruno Fernandes", t: "por" }, { n: "Pedri", t: "esp" },
+      { n: "Jamal Musiala", t: "ger" }, { n: "Florian Wirtz", t: "ger" },
+      { n: "Martin Ødegaard", t: "nor" }, { n: "Harry Kane", t: "eng" },
+      { n: "Rodri", t: "esp" },
+    ]
   },
   {
     key: "ung", label: "Beste unge spiller", icon: "🌟",
-    opts: ["Lamine Yamal", "Pau Cubarsí", "Estêvão", "Endrick", "Warren Zaïre-Emery", "Désiré Doué", "Franco Mastantuono", "Kenan Yıldız", "Lucas Bergvall", "Ethan Nwaneri"]
+    opts: [
+      { n: "Lamine Yamal", t: "esp" }, { n: "Pau Cubarsí", t: "esp" },
+      { n: "Estêvão", t: "bra" }, { n: "Endrick", t: "bra" },
+      { n: "Warren Zaïre-Emery", t: "fra" }, { n: "Désiré Doué", t: "fra" },
+      { n: "Franco Mastantuono", t: "arg" }, { n: "Kenan Yıldız", t: "tur" },
+      { n: "Lucas Bergvall", t: "swe" }, { n: "Ethan Nwaneri", t: "eng" },
+    ]
   },
 ];
 const STAGE_LABELS = [
@@ -203,7 +231,6 @@ function render() {
   const prevScrollX = window.scrollX;
   const prevScrollY = window.scrollY;
   const prevBracketLeft = app.querySelector(".bracket-scroll")?.scrollLeft || 0;
-  const prevBracketTop = app.querySelector(".bracket-scroll")?.scrollTop || 0;
 
   app.classList.toggle("wide", state.view === "predict" && state.step === 2);
   if (state.view === "login") app.innerHTML = viewLogin();
@@ -215,7 +242,6 @@ function render() {
     const nextBracket = app.querySelector(".bracket-scroll");
     if (nextBracket) {
       nextBracket.scrollLeft = prevBracketLeft;
-      nextBracket.scrollTop = prevBracketTop;
     }
     window.scrollTo(prevScrollX, prevScrollY);
   });
@@ -393,15 +419,23 @@ function stepBracket(p, bk, thirdsOK) {
   <button class="btn full" data-act="step" data-i="3">Neste: priser →</button>`;
 }
 
+/* Emoji-flagg til <select>-listene (bilder funker ikke inni <option>) */
+function flagEmoji(teamId) {
+  const c = TEAMS[teamId].c;
+  if (c === "gb-eng") return "🏴󠁧󠁢󠁥󠁮󠁧󠁿";
+  if (c === "gb-sct") return "🏴󠁧󠁢󠁳󠁣󠁴󠁿";
+  return String.fromCodePoint(...[...c.toUpperCase()].map((ch) => 0x1f1e6 + ch.charCodeAt(0) - 65));
+}
+
 function stepAwards(p) {
   return `${pointsCard("Priser", [{ value: "5 p", label: "Hver riktig pris" }])}` + AWARDS.map((a) => {
     const val = p.awards[a.key] || "";
-    const isCustom = val && !a.opts.includes(val);
+    const isCustom = val && !a.opts.some((o) => o.n === val);
     return `<div class="card">
       <div class="eyebrow">${a.icon} ${a.label}</div>
       <select class="input" style="margin-top:8px" data-act="award-sel" data-k="${a.key}">
         <option value="">— Velg spiller —</option>
-        ${a.opts.map((o) => `<option value="${esc(o)}" ${val === o ? "selected" : ""}>${esc(o)}</option>`).join("")}
+        ${a.opts.map((o) => `<option value="${esc(o.n)}" ${val === o.n ? "selected" : ""}>${flagEmoji(o.t)} ${esc(o.n)} · ${esc(TEAMS[o.t].n)}</option>`).join("")}
         <option value="__custom" ${isCustom ? "selected" : ""}>✏️ Skriv inn en annen…</option>
       </select>
       ${isCustom ? `<input class="input" style="margin-top:8px" placeholder="Navn på spilleren"
@@ -681,7 +715,7 @@ document.addEventListener("pointerdown", (e) => {
     startX: e.clientX,
     startY: e.clientY,
     startLeft: scroller.scrollLeft,
-    startTop: scroller.scrollTop,
+    startWinY: window.scrollY,
   };
   scroller.classList.add("dragging");
   scroller.setPointerCapture?.(e.pointerId);
@@ -693,7 +727,8 @@ document.addEventListener("pointermove", (e) => {
   const dy = e.clientY - bracketDrag.startY;
   if (Math.abs(dx) > 2 || Math.abs(dy) > 2) {
     bracketDrag.el.scrollLeft = bracketDrag.startLeft - dx;
-    bracketDrag.el.scrollTop = bracketDrag.startTop - dy;
+    // boksen scroller bare horisontalt – vertikalt drar vi selve siden
+    window.scrollTo(window.scrollX, bracketDrag.startWinY - dy);
   }
 });
 
