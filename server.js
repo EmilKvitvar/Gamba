@@ -67,11 +67,18 @@ const AWARD_KEYS = ["ts", "gg", "mvp", "ung"];
 let db = null;
 function loadDb() {
   fs.mkdirSync(DATA_DIR, { recursive: true });
+  const envAdminCode = (process.env.ADMIN_CODE || "").toUpperCase().trim();
   if (fs.existsSync(DB_FILE)) {
     db = JSON.parse(fs.readFileSync(DB_FILE, "utf8"));
+    if (!db.meta) db.meta = {};
+    if (envAdminCode && db.meta.adminCode !== envAdminCode) {
+      db.meta.adminCode = envAdminCode;
+      saveDb();
+      console.log("Admin-kode oppdatert fra miljøvariabel: " + envAdminCode);
+    }
     return;
   }
-  const adminCode = (process.env.ADMIN_CODE || genCode()).toUpperCase();
+  const adminCode = envAdminCode || genCode().toUpperCase();
   db = {
     meta: {
       adminCode,
