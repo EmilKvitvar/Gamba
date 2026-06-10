@@ -14,7 +14,7 @@ const fs = require("fs");
 const path = require("path");
 
 const PORT = process.env.PORT || 3000;
-const DATA_DIR = process.env.DATA_DIR || process.env.RENDER_DISK_MOUNT_PATH || (process.env.RENDER || fs.existsSync("/data") ? "/data" : path.join(__dirname, "data"));
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
 const DB_FILE = path.join(DATA_DIR, "db.json");
 const BACKUP_FILE = path.join(DATA_DIR, "db.backup.json");
 const LEGACY_DB_FILE = path.join(__dirname, "data", "db.json");
@@ -77,10 +77,6 @@ function writeJsonFile(filePath, data) {
 }
 function loadDb() {
   ensureDataDir();
-  console.log("Database storage path:", DB_FILE);
-  if (process.env.RENDER && !process.env.DATA_DIR && !process.env.RENDER_DISK_MOUNT_PATH) {
-    console.log("Render detected; using persistent storage path:", DATA_DIR);
-  }
   const envAdminCode = (process.env.ADMIN_CODE || "").toUpperCase().trim();
   if (fs.existsSync(DB_FILE)) {
     try {
