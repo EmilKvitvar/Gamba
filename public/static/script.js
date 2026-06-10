@@ -244,7 +244,7 @@ function viewLogin() {
     <div class="card" style="text-align:left;margin-top:26px">
       <label class="eyebrow" for="login-code">Din kode</label>
       <input id="login-code" class="input code-input" style="margin-top:6px" maxlength="10"
-        placeholder="F.eks. K7M2PX" autocapitalize="characters" autocomplete="off"
+        placeholder="Skriv inn koden du fikk" autocapitalize="characters" autocomplete="off"
         value="${esc(state.code)}" data-enter="login">
       <button class="btn full" style="margin-top:10px" data-act="login">Logg inn</button>
       ${msgHtml()}
@@ -294,8 +294,19 @@ function viewPredict() {
     </div></div>`;
 }
 
+function pointsCard(title, items) {
+  return `<div class="points-card">
+    <div class="eyebrow">Poeng</div>
+    <div class="points-title">${title}</div>
+    <ul class="points-list">${items.map((item) => `<li><span class="points-value">${item.value}</span><span>${item.label}</span></li>`).join("")}</ul>
+  </div>`;
+}
+
 function stepGroups(p) {
-  return `<div class="note" style="margin:6px 2px">Sett lagene i rekkefølgen du tror gruppene ender.
+  return `${pointsCard("Gruppefase", [
+    { value: "2 p", label: "Riktig plassering i gruppen per lag" },
+    { value: "1 p", label: "Riktig lag i topp 2, men feil plassering" },
+  ])}<div class="note" style="margin:6px 2px">Sett lagene i rekkefølgen du tror gruppene ender.
     <b>1–2</b> går videre, <b>3</b> (gull) kan gå videre.</div>` +
     GROUPS.map((g) => groupCard("Gruppe " + g, p.groups[g], "move", g)).join("") +
     `<button class="btn full" data-act="step" data-i="1">Neste: velg 3.-plasser →</button>`;
@@ -314,7 +325,7 @@ function groupCard(title, order, act, g) {
 }
 
 function stepThirds(p, ok) {
-  return `<div class="card">
+  return `${pointsCard("Treere videre", [{ value: "1 p", label: "Riktig 3.-plass lag som går videre" }])}<div class="card">
     <div class="row between"><div class="eyebrow">Hvilke 8 treere går videre?</div>
       <span class="counter">${p.thirds.length}/8 valgt</span></div>
     <div class="note" style="margin:8px 0 4px">Dette er lagene du satte på 3.-plass. Velg de 8 du tror går til sluttspillet.</div>
@@ -357,9 +368,17 @@ function stepBracket(p, bk, thirdsOK) {
     <div class="bronze-card"><div class="mhead">🥉 Bronsefinale</div>${bSides(BRONZE_ID, bk)}</div>
   </div>`;
   return `${warn}
+  ${pointsCard("Sluttspill", [
+    { value: "2 p", label: "Til åttedelsfinale" },
+    { value: "4 p", label: "Til kvartfinale" },
+    { value: "6 p", label: "Til semifinale" },
+    { value: "8 p", label: "Til finalen" },
+    { value: "10 p", label: "Verdensmester" },
+    { value: "4 p", label: "Bronsevinner" },
+  ])}
   <div class="note" style="margin:6px 2px">Treet er bygget fra gruppene dine etter FIFAs offisielle oppsett (kamp 73–104).
     Trykk på laget du tror vinner hver kamp – husk også <b>bronsefinalen</b> mellom semifinaletaperne!
-    <b>${bk.done}/${TOTAL_PICKS}</b> kamper valgt. ${window.innerWidth < 900 ? "Skroll sidelengs for å se hele treet. ↔️" : ""}</div>
+    <b>${bk.done}/${TOTAL_PICKS}</b> kamper valgt. ${window.innerWidth < 900 ? "Dra horisontalt for å se hele treet ↔️" : ""}</div>
   <div class="bracket-scroll"><div class="bracket">
     ${bracketColumn(BRACKET_L.r32, bk, "16-delsfinaler", "side-l")}
     ${bracketColumn(BRACKET_L.r16, bk, "8-delsfinaler", "side-l")}
@@ -375,7 +394,7 @@ function stepBracket(p, bk, thirdsOK) {
 }
 
 function stepAwards(p) {
-  return AWARDS.map((a) => {
+  return `${pointsCard("Priser", [{ value: "5 p", label: "Hver riktig pris" }])}` + AWARDS.map((a) => {
     const val = p.awards[a.key] || "";
     const isCustom = val && !a.opts.includes(val);
     return `<div class="card">
@@ -641,6 +660,41 @@ async function loadAdmin() {
 }
 
 /* ---------------- Event-delegering ---------------- */
+let bracketDrag = null;
+
+document.addEventListener("pointerdown", (e) => {
+  const scroller = e.target.closest(".bracket-scroll");
+  if (!scroller || e.button !== 0) return;
+  bracketDrag = {
+    el: scroller,
+    startX: e.clientX,
+    startY: e.clientY,
+    startLeft: scroller.scrollLeft,
+    startTop: scroller.scrollTop,
+  };
+  scroller.classList.add("dragging");
+  scroller.setPointerCapture?.(e.pointerId);
+  e.preventDefault();
+});
+
+document.addEventListener("pointermove", (e) => {
+  if (!bracketDrag) return;
+  const dx = e.clientX - bracketDrag.startX;
+  const dy = e.clientY - bracketDrag.startY;
+  if (Math.abs(dx) > 2 || Math.abs(dy) > 2) {
+    bracketDrag.el.scrollLeft = bracketDrag.startLeft - dx;
+    bracketDrag.el.scrollTop = bracketDrag.startTop - dy;
+  }
+});
+
+document.addEventListener("pointerup", finishBracketDrag);
+document.addEventListener("pointercancel", finishBracketDrag);
+function finishBracketDrag(e) {
+  if (!bracketDrag) return;
+  bracketDrag.el.classList.remove("dragging");
+  bracketDrag = null;
+}
+
 document.addEventListener("click", async (e) => {
   const el = e.target.closest("[data-act]");
   if (!el) return;
