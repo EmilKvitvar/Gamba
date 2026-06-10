@@ -1,0 +1,418 @@
+/* ============================================================
+   VM-TIPPET 2026 — server
+   Node.js + Express. Data lagres i en JSON-fil (DATA_DIR/db.json).
+   Start:  npm install && npm start
+   Miljøvariabler:
+     PORT                  (standard 3000)
+     DATA_DIR              (standard ./data — sett til /data på Render-disk)
+     ADMIN_CODE            (valgfri — ellers genereres en og printes i loggen)
+     FOOTBALL_DATA_TOKEN   (valgfri — API-nøkkel fra football-data.org for auto-sync)
+   ============================================================ */
+
+const express = require("express");
+const fs = require("fs");
+const path = require("path");
+
+const PORT = process.env.PORT || 3000;
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
+const DB_FILE = path.join(DATA_DIR, "db.json");
+
+/* ---------------- Turneringsdata (offisielt, FIFA kamp 73–104) ---------------- */
+const GROUPS = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L"];
+const GROUP_TEAMS = {
+  A: ["mex", "rsa", "kor", "cze"], B: ["can", "bih", "qat", "sui"],
+  C: ["bra", "mar", "hai", "sco"], D: ["usa", "par", "aus", "tur"],
+  E: ["ger", "cuw", "civ", "ecu"], F: ["ned", "jpn", "swe", "tun"],
+  G: ["bel", "egy", "irn", "nzl"], H: ["esp", "cpv", "ksa", "uru"],
+  I: ["fra", "sen", "irq", "nor"], J: ["arg", "alg", "aut", "jor"],
+  K: ["por", "cod", "uzb", "col"], L: ["eng", "cro", "gha", "pan"],
+};
+const TEAM_GROUP = {};
+GROUPS.forEach((g) => GROUP_TEAMS[g].forEach((t) => (TEAM_GROUP[t] = g)));
+
+const R32 = [
+  { id: 73, a: { t: "2", g: "A" }, b: { t: "2", g: "B" } },
+  { id: 74, a: { t: "1", g: "C" }, b: { t: "2", g: "F" } },
+  { id: 75, a: { t: "1", g: "E" }, b: { t: "3", gs: ["A", "B", "C", "D", "F"] } },
+  { id: 76, a: { t: "1", g: "F" }, b: { t: "2", g: "C" } },
+  { id: 77, a: { t: "2", g: "E" }, b: { t: "2", g: "I" } },
+  { id: 78, a: { t: "1", g: "I" }, b: { t: "3", gs: ["C", "D", "F", "G", "H"] } },
+  { id: 79, a: { t: "1", g: "A" }, b: { t: "3", gs: ["C", "E", "F", "H", "I"] } },
+  { id: 80, a: { t: "1", g: "L" }, b: { t: "3", gs: ["E", "H", "I", "J", "K"] } },
+  { id: 81, a: { t: "1", g: "G" }, b: { t: "3", gs: ["A", "E", "H", "I", "J"] } },
+  { id: 82, a: { t: "1", g: "D" }, b: { t: "3", gs: ["B", "E", "F", "I", "J"] } },
+  { id: 83, a: { t: "1", g: "H" }, b: { t: "2", g: "J" } },
+  { id: 84, a: { t: "2", g: "K" }, b: { t: "2", g: "L" } },
+  { id: 85, a: { t: "1", g: "B" }, b: { t: "3", gs: ["E", "F", "G", "I", "J"] } },
+  { id: 86, a: { t: "2", g: "D" }, b: { t: "2", g: "G" } },
+  { id: 87, a: { t: "1", g: "J" }, b: { t: "2", g: "H" } },
+  { id: 88, a: { t: "1", g: "K" }, b: { t: "3", gs: ["D", "E", "I", "J", "L"] } },
+];
+const R16 = [
+  { id: 89, a: 74, b: 77 }, { id: 90, a: 73, b: 75 }, { id: 91, a: 76, b: 78 }, { id: 92, a: 79, b: 80 },
+  { id: 93, a: 83, b: 84 }, { id: 94, a: 81, b: 82 }, { id: 95, a: 86, b: 88 }, { id: 96, a: 85, b: 87 },
+];
+const QF = [{ id: 97, a: 89, b: 90 }, { id: 98, a: 93, b: 94 }, { id: 99, a: 91, b: 92 }, { id: 100, a: 95, b: 96 }];
+const SF = [{ id: 101, a: 97, b: 98 }, { id: 102, a: 99, b: 100 }];
+const FINAL_ID = 104, BRONZE_ID = 103;
+
+const PTS = { exactPos: 2, top2: 1, third: 1, r16: 2, qf: 4, sf: 6, fin: 8, win: 10, bronze: 4, award: 5 };
+const STAGES = [
+  { key: "r16", pts: PTS.r16 }, { key: "qf", pts: PTS.qf }, { key: "sf", pts: PTS.sf },
+  { key: "fin", pts: PTS.fin }, { key: "win", pts: PTS.win },
+];
+const AWARD_KEYS = ["ts", "gg", "mvp", "ung"];
+
+/* ---------------- Database (enkel JSON-fil) ---------------- */
+let db = null;
+function loadDb() {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  if (fs.existsSync(DB_FILE)) {
+    db = JSON.parse(fs.readFileSync(DB_FILE, "utf8"));
+    return;
+  }
+  const adminCode = (process.env.ADMIN_CODE || genCode()).toUpperCase();
+  db = {
+    meta: {
+      adminCode,
+      deadline: "2026-06-11T07:00:00.000Z", // 09:00 norsk tid
+      phase: "auto", // auto | predict | live
+      results: { groups: null, thirds: [], stages: { r16: [], qf: [], sf: [], fin: [], win: [] }, bronze: null, awards: {} },
+    },
+    players: [],
+    preds: {},
+  };
+  saveDb();
+  console.log("==============================================");
+  console.log("  Ny liga opprettet! Admin-kode: " + adminCode);
+  console.log("==============================================");
+}
+function saveDb() {
+  fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2));
+}
+
+const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+function genCode() {
+  let s = "";
+  for (let i = 0; i < 6; i++) s += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+  return s;
+}
+const norm = (s) => (s || "").trim().toLowerCase();
+
+/* ---------------- Sluttspill-logikk ---------------- */
+function assignThirds(chosen) {
+  const slots = R32.filter((m) => m.b.t === "3").map((m) => ({
+    id: m.id,
+    opts: chosen.filter((c) => m.b.gs.includes(TEAM_GROUP[c])),
+  }));
+  const order = [...slots].sort((x, y) => x.opts.length - y.opts.length);
+  const used = new Set(), res = {};
+  const bt = (i) => {
+    if (i === order.length) return true;
+    for (const c of order[i].opts) {
+      if (used.has(c)) continue;
+      used.add(c); res[order[i].id] = c;
+      if (bt(i + 1)) return true;
+      used.delete(c); delete res[order[i].id];
+    }
+    return false;
+  };
+  if (chosen.length === 8 && bt(0)) return res;
+  const rem = chosen.filter((c) => !Object.values(res).includes(c));
+  slots.forEach((s) => { if (!res[s.id] && rem.length) res[s.id] = rem.shift(); });
+  return res;
+}
+
+function resolveBracket(pred) {
+  const thirdsMap = assignThirds(pred.thirds || []);
+  const part = {}, win = {};
+  const ko = pred.ko || {};
+  const slotTeam = (m, s) => {
+    if (s.t === "3") return thirdsMap[m.id] || null;
+    const ord = (pred.groups && pred.groups[s.g]) || GROUP_TEAMS[s.g];
+    return s.t === "1" ? ord[0] : ord[1];
+  };
+  R32.forEach((m) => {
+    const a = slotTeam(m, m.a), b = slotTeam(m, m.b);
+    part[m.id] = [a, b];
+    const pk = ko[m.id];
+    win[m.id] = pk && (pk === a || pk === b) ? pk : null;
+  });
+  [R16, QF, SF].forEach((round) =>
+    round.forEach((m) => {
+      const a = win[m.a] || null, b = win[m.b] || null;
+      part[m.id] = [a, b];
+      const pk = ko[m.id];
+      win[m.id] = pk && (pk === a || pk === b) ? pk : null;
+    })
+  );
+  // Finale (104): vinnerne av 101 og 102. Bronse (103): taperne.
+  const fa = win[101] || null, fb = win[102] || null;
+  part[FINAL_ID] = [fa, fb];
+  const fpk = ko[FINAL_ID];
+  win[FINAL_ID] = fpk && (fpk === fa || fpk === fb) ? fpk : null;
+  const loser = (mid) => (part[mid] && win[mid] ? part[mid].find((t) => t && t !== win[mid]) || null : null);
+  const ba = loser(101), bb = loser(102);
+  part[BRONZE_ID] = [ba, bb];
+  const bpk = ko[BRONZE_ID];
+  win[BRONZE_ID] = bpk && (bpk === ba || bpk === bb) ? bpk : null;
+
+  const stage = {
+    r16: R32.map((m) => win[m.id]).filter(Boolean),
+    qf: R16.map((m) => win[m.id]).filter(Boolean),
+    sf: QF.map((m) => win[m.id]).filter(Boolean),
+    fin: SF.map((m) => win[m.id]).filter(Boolean),
+    win: win[FINAL_ID] ? [win[FINAL_ID]] : [],
+    bronze: win[BRONZE_ID] ? [win[BRONZE_ID]] : [],
+  };
+  return { part, win, stage };
+}
+
+function scorePred(pred, results) {
+  const br = { gruppe: 0, tredje: 0, slutt: 0, priser: 0 };
+  if (!pred) return { total: 0, br };
+  const res = results || {};
+  if (res.groups) {
+    GROUPS.forEach((g) => {
+      const act = res.groups[g], p = pred.groups && pred.groups[g];
+      if (!act || !p) return;
+      p.forEach((t, i) => {
+        if (act[i] === t) br.gruppe += PTS.exactPos;
+        else if (i < 2 && act.slice(0, 2).includes(t)) br.gruppe += PTS.top2;
+      });
+    });
+  }
+  if (Array.isArray(res.thirds)) {
+    (pred.thirds || []).forEach((t) => { if (res.thirds.includes(t)) br.tredje += PTS.third; });
+  }
+  const { stage } = resolveBracket(pred);
+  if (res.stages) {
+    STAGES.forEach((s) => {
+      const act = res.stages[s.key] || [];
+      (stage[s.key] || []).forEach((t) => { if (act.includes(t)) br.slutt += s.pts; });
+    });
+  }
+  if (res.bronze && stage.bronze[0] === res.bronze) br.slutt += PTS.bronze;
+  if (res.awards) {
+    AWARD_KEYS.forEach((k) => {
+      const mine = norm(pred.awards && pred.awards[k]);
+      const fact = norm(res.awards[k]);
+      if (mine && fact && mine === fact) br.priser += PTS.award;
+    });
+  }
+  return { total: br.gruppe + br.tredje + br.slutt + br.priser, br };
+}
+
+/* ---------------- Hjelpere ---------------- */
+function isLocked() {
+  const m = db.meta;
+  if (m.phase === "live") return true;
+  if (m.phase === "predict") return false;
+  return Date.now() > new Date(m.deadline).getTime();
+}
+function publicMeta() {
+  return { deadline: db.meta.deadline, phase: db.meta.phase, locked: isLocked() };
+}
+
+/* ---------------- Express ---------------- */
+const app = express();
+app.use(express.json({ limit: "200kb" }));
+app.use(express.static(path.join(__dirname, "public")));
+
+function getRole(req) {
+  const code = (req.headers["x-code"] || "").toUpperCase().trim();
+  if (!code) return null;
+  if (code === db.meta.adminCode) return { role: "admin", code, name: "Admin" };
+  const p = db.players.find((x) => x.code === code);
+  return p ? { role: "player", code, name: p.name } : null;
+}
+function requireAuth(req, res, next) {
+  const s = getRole(req);
+  if (!s) return res.status(401).json({ error: "Ugyldig kode." });
+  req.session = s;
+  next();
+}
+function requireAdmin(req, res, next) {
+  if (req.session.role !== "admin") return res.status(403).json({ error: "Krever admin." });
+  next();
+}
+
+app.get("/api/meta", (req, res) => res.json(publicMeta()));
+
+app.post("/api/login", (req, res) => {
+  const code = ((req.body && req.body.code) || "").toUpperCase().trim();
+  if (code === db.meta.adminCode) return res.json({ role: "admin", name: "Admin", ...publicMeta() });
+  const p = db.players.find((x) => x.code === code);
+  if (!p) return res.status(401).json({ error: "Fant ingen spiller med den koden." });
+  res.json({ role: "player", name: p.name, ...publicMeta() });
+});
+
+app.get("/api/prediction", requireAuth, (req, res) => {
+  res.json({ pred: db.preds[req.session.code] || null, ...publicMeta() });
+});
+
+app.put("/api/prediction", requireAuth, (req, res) => {
+  if (req.session.role !== "player") return res.status(403).json({ error: "Bare spillere kan tippe." });
+  if (isLocked()) return res.status(423).json({ error: "Fristen er ute – tippingen er låst." });
+  const p = req.body && req.body.pred;
+  if (!p || typeof p !== "object") return res.status(400).json({ error: "Mangler tips." });
+  // grunnleggende validering
+  const groups = {};
+  for (const g of GROUPS) {
+    const o = p.groups && p.groups[g];
+    if (!Array.isArray(o) || o.length !== 4 || [...o].sort().join() !== [...GROUP_TEAMS[g]].sort().join())
+      return res.status(400).json({ error: "Ugyldig grupperekkefølge i gruppe " + g });
+    groups[g] = o;
+  }
+  const thirds = Array.isArray(p.thirds) ? p.thirds.slice(0, 8).filter((t) => TEAM_GROUP[t]) : [];
+  const ko = {};
+  if (p.ko && typeof p.ko === "object")
+    for (const [k, v] of Object.entries(p.ko)) if (TEAM_GROUP[v]) ko[k] = v;
+  const awards = {};
+  AWARD_KEYS.forEach((k) => (awards[k] = String((p.awards && p.awards[k]) || "").slice(0, 60)));
+  db.preds[req.session.code] = {
+    name: req.session.name, groups, thirds, ko, awards,
+    submittedAt: p.submit ? Date.now() : (db.preds[req.session.code] || {}).submittedAt || null,
+    updatedAt: Date.now(),
+  };
+  saveDb();
+  res.json({ ok: true, pred: db.preds[req.session.code] });
+});
+
+app.get("/api/ranking", requireAuth, (req, res) => {
+  const locked = isLocked();
+  const showPicks = locked || req.session.role === "admin";
+  const rows = db.players.map((p) => {
+    const pred = db.preds[p.code] || null;
+    const sc = scorePred(pred, db.meta.results);
+    return {
+      name: p.name,
+      total: sc.total,
+      br: sc.br,
+      submitted: !!(pred && pred.submittedAt),
+      picks: showPicks ? pred : undefined,
+    };
+  });
+  rows.sort((a, b) => b.total - a.total);
+  res.json({ locked, showPicks, rows, results: db.meta.results });
+});
+
+/* ---- Admin ---- */
+app.get("/api/admin/players", requireAuth, requireAdmin, (req, res) => {
+  res.json({
+    players: db.players.map((p) => ({ ...p, submitted: !!(db.preds[p.code] && db.preds[p.code].submittedAt) })),
+  });
+});
+app.post("/api/admin/players", requireAuth, requireAdmin, (req, res) => {
+  const name = String((req.body && req.body.name) || "").trim().slice(0, 30);
+  if (!name) return res.status(400).json({ error: "Navn mangler." });
+  let code = genCode();
+  while (db.players.some((p) => p.code === code) || code === db.meta.adminCode) code = genCode();
+  db.players.push({ name, code });
+  saveDb();
+  res.json({ name, code });
+});
+app.delete("/api/admin/players/:code", requireAuth, requireAdmin, (req, res) => {
+  const code = req.params.code.toUpperCase();
+  db.players = db.players.filter((p) => p.code !== code);
+  delete db.preds[code];
+  saveDb();
+  res.json({ ok: true });
+});
+app.put("/api/admin/results", requireAuth, requireAdmin, (req, res) => {
+  const r = req.body && req.body.results;
+  if (!r) return res.status(400).json({ error: "Mangler resultater." });
+  db.meta.results = r;
+  saveDb();
+  res.json({ ok: true });
+});
+app.put("/api/admin/settings", requireAuth, requireAdmin, (req, res) => {
+  const { deadline, phase } = req.body || {};
+  if (deadline) db.meta.deadline = new Date(deadline).toISOString();
+  if (["auto", "predict", "live"].includes(phase)) db.meta.phase = phase;
+  saveDb();
+  res.json({ ok: true, ...publicMeta() });
+});
+
+/* ---- Auto-sync fra football-data.org (valgfritt) ----
+   Gratis nøkkel: https://www.football-data.org/  →  sett FOOTBALL_DATA_TOKEN.
+   Henter gruppetabeller + ferdigspilte sluttspillkamper og fyller inn resultater.
+   Admin kan alltid overstyre manuelt etterpå. */
+const FD_STAGE = {
+  LAST_32: "r32", ROUND_OF_32: "r32",
+  LAST_16: "r16", ROUND_OF_16: "r16",
+  QUARTER_FINALS: "qf", SEMI_FINALS: "sf",
+  THIRD_PLACE: "bronze", FINAL: "final",
+};
+app.post("/api/admin/sync", requireAuth, requireAdmin, async (req, res) => {
+  const token = process.env.FOOTBALL_DATA_TOKEN;
+  if (!token) return res.status(400).json({ error: "FOOTBALL_DATA_TOKEN er ikke satt på serveren." });
+  const fd = async (p) => {
+    const r = await fetch("https://api.football-data.org/v4/competitions/WC" + p, {
+      headers: { "X-Auth-Token": token },
+    });
+    if (!r.ok) throw new Error("football-data svarte " + r.status);
+    return r.json();
+  };
+  const tlaToId = (team) => {
+    const tla = (team && team.tla ? team.tla : "").toLowerCase();
+    if (TEAM_GROUP[tla]) return tla;
+    const name = norm(team && team.name);
+    return Object.keys(TEAM_GROUP).find((id) => name.includes(id)) || null;
+  };
+  try {
+    const summary = [];
+    const r = db.meta.results;
+
+    // 1) Gruppetabeller
+    const st = await fd("/standings");
+    if (st.standings && st.standings.length) {
+      const groups = r.groups || {};
+      let mapped = 0;
+      st.standings.forEach((s) => {
+        const g = (s.group || "").replace("GROUP_", "");
+        if (!GROUPS.includes(g) || !s.table) return;
+        const order = s.table
+          .slice()
+          .sort((a, b) => a.position - b.position)
+          .map((row) => tlaToId(row.team))
+          .filter(Boolean);
+        if (order.length === 4) { groups[g] = order; mapped++; }
+      });
+      if (mapped) { r.groups = groups; summary.push(`Gruppetabeller oppdatert (${mapped}/12).`); }
+    }
+
+    // 2) Sluttspillkamper
+    const mm = await fd("/matches");
+    const finished = (mm.matches || []).filter((m) => m.status === "FINISHED" && FD_STAGE[m.stage]);
+    const winners = { r32: [], r16: [], qf: [], sf: [], bronze: [], final: [] };
+    const r32teams = new Set();
+    finished.forEach((m) => {
+      const stage = FD_STAGE[m.stage];
+      const home = tlaToId(m.homeTeam), away = tlaToId(m.awayTeam);
+      if (stage === "r32") { if (home) r32teams.add(home); if (away) r32teams.add(away); }
+      const w = m.score && m.score.winner === "HOME_TEAM" ? home : m.score && m.score.winner === "AWAY_TEAM" ? away : null;
+      if (w) winners[stage].push(w);
+    });
+    // Treere som gikk videre = lag i 16-delsfinalene som ikke var topp 2
+    if (r32teams.size && r.groups) {
+      const top2 = new Set(GROUPS.flatMap((g) => (r.groups[g] || []).slice(0, 2)));
+      const thirds = [...r32teams].filter((t) => !top2.has(t));
+      if (thirds.length) { r.thirds = thirds; summary.push(`Treere videre: ${thirds.length}.`); }
+    }
+    if (winners.r32.length) { r.stages.r16 = winners.r32; summary.push(`Til åttedelsfinale: ${winners.r32.length}.`); }
+    if (winners.r16.length) { r.stages.qf = winners.r16; summary.push(`Til kvartfinale: ${winners.r16.length}.`); }
+    if (winners.qf.length) { r.stages.sf = winners.qf; summary.push(`Til semifinale: ${winners.qf.length}.`); }
+    if (winners.sf.length) { r.stages.fin = winners.sf; summary.push(`Til finale: ${winners.sf.length}.`); }
+    if (winners.final.length) { r.stages.win = winners.final; summary.push("Verdensmester registrert! 🏆"); }
+    if (winners.bronze.length) { r.bronze = winners.bronze[0]; summary.push("Bronsevinner registrert."); }
+
+    saveDb();
+    res.json({ ok: true, summary: summary.length ? summary : ["Ingen nye resultater å hente ennå."] });
+  } catch (e) {
+    res.status(502).json({ error: "Sync feilet: " + e.message });
+  }
+});
+
+loadDb();
+app.listen(PORT, () => console.log(`VM-tippet kjører på http://localhost:${PORT}`));
