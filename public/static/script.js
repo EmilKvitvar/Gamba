@@ -436,7 +436,7 @@ function viewRanking() {
   const r = state.ranking;
   const payoutInfo = r && r.payouts ? `<div class="card" style="margin-bottom:10px">
     <div class="eyebrow">Pott og utbetaling</div>
-    <div class="note" style="margin-top:6px">Det er 100 kr per spiller. Admin er ikke med i pottfordelingen.</div>
+    <div class="note" style="margin-top:6px">Det er 100 kr per spiller.</div>
     <div class="note" style="margin-top:6px">${r.payouts.playerCount} spillere → pott på ${r.payouts.pot} kr</div>
     <div class="row" style="flex-wrap:wrap;gap:8px;margin-top:8px">
       <span class="badge ok">1. plass: ${r.payouts.first} kr</span>
