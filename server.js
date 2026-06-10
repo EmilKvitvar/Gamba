@@ -14,9 +14,10 @@ const fs = require("fs");
 const path = require("path");
 
 const PORT = process.env.PORT || 3000;
+const IS_RENDER = Boolean(process.env.RENDER || process.env.RENDER_SERVICE_ID);
 const DATA_DIR = process.env.DATA_DIR
   ? path.resolve(process.env.DATA_DIR)
-  : (process.env.RENDER || process.env.RENDER_SERVICE_ID ? "/data" : path.join(__dirname, "data"));
+  : (IS_RENDER ? "/data" : path.join(__dirname, "data"));
 const DB_FILE = path.join(DATA_DIR, "db.json");
 const BACKUP_FILE = path.join(DATA_DIR, "db.backup.json");
 const LEGACY_DB_FILE = path.join(__dirname, "data", "db.json");
@@ -522,12 +523,15 @@ app.post("/api/admin/sync", requireAuth, requireAdmin, async (req, res) => {
 
 loadDb();
 function startServer(port) {
-  const server = app.listen(port, () => console.log(`VM-tippet kjører på http://localhost:${server.address().port}`));
+  const host = IS_RENDER ? "0.0.0.0" : "127.0.0.1";
+  const server = app.listen(port, host, () => {
+    const actualPort = server.address().port;
+    console.log(`VM-tippet kjører på http://${host}:${actualPort}`);
+  });
   server.on("error", (err) => {
     if (err.code === "EADDRINUSE") {
-      const nextPort = Number(port) + 1;
-      console.warn(`Port ${port} er opptatt. Prøver ${nextPort} i stedet...`);
-      server.close(() => startServer(nextPort));
+      console.error(`Port ${port} er opptatt. Endre PORT eller stans den andre prosessen.`);
+      process.exit(1);
     } else {
       throw err;
     }
