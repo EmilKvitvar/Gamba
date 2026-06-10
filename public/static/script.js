@@ -434,11 +434,21 @@ function stepSubmit(p, bk, thirdsOK, awardsDone) {
 /* ---- resultatliste ---- */
 function viewRanking() {
   const r = state.ranking;
+  const payoutInfo = r && r.payouts ? `<div class="card" style="margin-bottom:10px">
+    <div class="eyebrow">Pott og utbetaling</div>
+    <div class="note" style="margin-top:6px">Det er 100 kr per spiller. Admin er ikke med i pottfordelingen.</div>
+    <div class="note" style="margin-top:6px">${r.payouts.playerCount} spillere → pott på ${r.payouts.pot} kr</div>
+    <div class="row" style="flex-wrap:wrap;gap:8px;margin-top:8px">
+      <span class="badge ok">1. plass: ${r.payouts.first} kr</span>
+      <span class="badge ok">2. plass: ${r.payouts.second} kr</span>
+      <span class="badge ok">3. plass: ${r.payouts.third} kr</span>
+    </div>
+  </div>` : "";
   let body;
   if (!r) body = `<div class="center-load"><span class="spin"></span> Regner ut poeng…</div>`;
   else if (!r.rows.length) body = `<div class="card note">Ingen spillere er lagt til ennå.</div>`;
   else
-    body = `<div class="card" style="padding:4px 8px">` +
+    body = payoutInfo + `<div class="card" style="padding:4px 8px">` +
       r.rows.map((row, i) => {
         const medal = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : i + 1;
         const open = state.openRow === i;

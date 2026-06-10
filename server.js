@@ -362,6 +362,15 @@ app.put("/api/prediction", requireAuth, (req, res) => {
 app.get("/api/ranking", requireAuth, (req, res) => {
   const locked = isLocked();
   const showPicks = locked || req.session.role === "admin";
+  const playerCount = db.players.length;
+  const pot = playerCount * 100;
+  const payouts = {
+    playerCount,
+    pot,
+    first: Math.round(pot * 0.7),
+    second: Math.round(pot * 0.2),
+    third: Math.round(pot * 0.1),
+  };
   const rows = db.players.map((p) => {
     const pred = db.preds[p.code] || null;
     const sc = scorePred(pred, db.meta.results);
@@ -374,7 +383,7 @@ app.get("/api/ranking", requireAuth, (req, res) => {
     };
   });
   rows.sort((a, b) => b.total - a.total);
-  res.json({ locked, showPicks, rows, results: db.meta.results });
+  res.json({ locked, showPicks, rows, results: db.meta.results, payouts });
 });
 
 /* ---- Admin ---- */
@@ -512,4 +521,12 @@ app.post("/api/admin/sync", requireAuth, requireAdmin, async (req, res) => {
 });
 
 loadDb();
-app.listen(PORT, () => console.log(`VM-tippet kjører på http://localhost:${PORT}`));
+const server = app.listen(PORT, () => console.log(`VM-tippet kjører på http://localhost:${PORT}`));
+server.on("error", (err) => {
+  if (err.code === "EADDRINUSE") {
+    console.error(`Port ${PORT} er allerede i bruk. Stopp den eksisterende prosessen eller endre PORT.`);
+    process.exit(1);
+  } else {
+    throw err;
+  }
+});
