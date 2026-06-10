@@ -378,7 +378,7 @@ function stepBracket(p, bk, thirdsOK) {
   ])}
   <div class="note" style="margin:6px 2px">Treet er bygget fra gruppene dine etter FIFAs offisielle oppsett (kamp 73–104).
     Trykk på laget du tror vinner hver kamp – husk også <b>bronsefinalen</b> mellom semifinaletaperne!
-    <b>${bk.done}/${TOTAL_PICKS}</b> kamper valgt. ${window.innerWidth < 900 ? "Dra horisontalt for å se hele treet ↔️" : ""}</div>
+    <b>${bk.done}/${TOTAL_PICKS}</b> kamper valgt. ${window.innerWidth < 900 ? "Scroll ned eller dra horisontalt for å se hele treet ↔️" : ""}</div>
   <div class="bracket-scroll"><div class="bracket">
     ${bracketColumn(BRACKET_L.r32, bk, "16-delsfinaler", "side-l")}
     ${bracketColumn(BRACKET_L.r16, bk, "8-delsfinaler", "side-l")}
@@ -674,7 +674,7 @@ let bracketDrag = null;
 
 document.addEventListener("pointerdown", (e) => {
   const scroller = e.target.closest(".bracket-scroll");
-  if (!scroller || e.button !== 0) return;
+  if (!scroller || e.button !== 0 || e.pointerType === "touch") return;
   if (e.target.closest("[data-act='pick']")) return;
   bracketDrag = {
     el: scroller,
