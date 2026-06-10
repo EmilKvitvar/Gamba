@@ -14,9 +14,12 @@ const fs = require("fs");
 const path = require("path");
 
 const PORT = process.env.PORT || 3000;
-const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, "data");
+const DATA_DIR = process.env.DATA_DIR
+  ? path.resolve(process.env.DATA_DIR)
+  : (process.env.RENDER ? "/data" : path.join(__dirname, "data"));
 const DB_FILE = path.join(DATA_DIR, "db.json");
 const BACKUP_FILE = path.join(DATA_DIR, "db.backup.json");
+const LEGACY_DB_FILE = path.join(__dirname, "data", "db.json");
 
 /* ---------------- Turneringsdata (offisielt, FIFA kamp 73–104) ---------------- */
 const GROUPS = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L"];
@@ -101,6 +104,18 @@ function loadDb() {
       return;
     } catch (err) {
       console.warn("Kunne ikke gjenopprette fra backup.", err.message);
+    }
+  }
+  if (fs.existsSync(LEGACY_DB_FILE) && !fs.existsSync(DB_FILE)) {
+    try {
+      const legacy = JSON.parse(fs.readFileSync(LEGACY_DB_FILE, "utf8"));
+      writeJsonFile(DB_FILE, legacy);
+      writeJsonFile(BACKUP_FILE, legacy);
+      db = legacy;
+      console.log("Migrerte eksisterende lokal database til den nye lagringsstien.");
+      return;
+    } catch (err) {
+      console.warn("Kunne ikke migrere gammel database.", err.message);
     }
   }
   const adminCode = envAdminCode || genCode().toUpperCase();
