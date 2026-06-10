@@ -665,6 +665,7 @@ let bracketDrag = null;
 document.addEventListener("pointerdown", (e) => {
   const scroller = e.target.closest(".bracket-scroll");
   if (!scroller || e.button !== 0) return;
+  if (e.target.closest("[data-act='pick']")) return;
   bracketDrag = {
     el: scroller,
     startX: e.clientX,
@@ -674,7 +675,6 @@ document.addEventListener("pointerdown", (e) => {
   };
   scroller.classList.add("dragging");
   scroller.setPointerCapture?.(e.pointerId);
-  e.preventDefault();
 });
 
 document.addEventListener("pointermove", (e) => {

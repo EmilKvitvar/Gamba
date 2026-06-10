@@ -14,8 +14,9 @@ const fs = require("fs");
 const path = require("path");
 
 const PORT = process.env.PORT || 3000;
-const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
+const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, "data");
 const DB_FILE = path.join(DATA_DIR, "db.json");
+const BACKUP_FILE = path.join(DATA_DIR, "db.backup.json");
 
 /* ---------------- Turneringsdata (offisielt, FIFA kamp 73–104) ---------------- */
 const GROUPS = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L"];
@@ -65,11 +66,25 @@ const AWARD_KEYS = ["ts", "gg", "mvp", "ung"];
 
 /* ---------------- Database (enkel JSON-fil) ---------------- */
 let db = null;
-function loadDb() {
+function ensureDataDir() {
   fs.mkdirSync(DATA_DIR, { recursive: true });
+}
+function writeJsonFile(filePath, data) {
+  const tempPath = filePath + ".tmp";
+  fs.writeFileSync(tempPath, JSON.stringify(data, null, 2));
+  fs.renameSync(tempPath, filePath);
+}
+function loadDb() {
+  ensureDataDir();
   const envAdminCode = (process.env.ADMIN_CODE || "").toUpperCase().trim();
   if (fs.existsSync(DB_FILE)) {
-    db = JSON.parse(fs.readFileSync(DB_FILE, "utf8"));
+    try {
+      db = JSON.parse(fs.readFileSync(DB_FILE, "utf8"));
+    } catch (err) {
+      console.warn("Kunne ikke lese hoveddatabase; bruker backup i stedet.", err.message);
+      if (fs.existsSync(BACKUP_FILE)) db = JSON.parse(fs.readFileSync(BACKUP_FILE, "utf8"));
+      else throw err;
+    }
     if (!db.meta) db.meta = {};
     if (envAdminCode && db.meta.adminCode !== envAdminCode) {
       db.meta.adminCode = envAdminCode;
@@ -77,6 +92,16 @@ function loadDb() {
       console.log("Admin-kode oppdatert fra miljøvariabel: " + envAdminCode);
     }
     return;
+  }
+  if (fs.existsSync(BACKUP_FILE)) {
+    try {
+      db = JSON.parse(fs.readFileSync(BACKUP_FILE, "utf8"));
+      writeJsonFile(DB_FILE, db);
+      console.log("Gjenopprettet database fra backup.");
+      return;
+    } catch (err) {
+      console.warn("Kunne ikke gjenopprette fra backup.", err.message);
+    }
   }
   const adminCode = envAdminCode || genCode().toUpperCase();
   db = {
@@ -95,7 +120,10 @@ function loadDb() {
   console.log("==============================================");
 }
 function saveDb() {
-  fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2));
+  ensureDataDir();
+  const data = JSON.stringify(db, null, 2);
+  fs.writeFileSync(BACKUP_FILE, data);
+  writeJsonFile(DB_FILE, db);
 }
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
