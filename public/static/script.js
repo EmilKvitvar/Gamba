@@ -7,85 +7,93 @@
 
 /* ---------------- Turneringsdata ---------------- */
 const TEAMS = {
-  mex: { n: "Mexico", c: "mx", g: "A" },        rsa: { n: "Sør-Afrika", c: "za", g: "A" },
-  kor: { n: "Sør-Korea", c: "kr", g: "A" },     cze: { n: "Tsjekkia", c: "cz", g: "A" },
-  can: { n: "Canada", c: "ca", g: "B" },        bih: { n: "Bosnia-Hercegovina", c: "ba", g: "B" },
-  qat: { n: "Qatar", c: "qa", g: "B" },         sui: { n: "Sveits", c: "ch", g: "B" },
-  bra: { n: "Brasil", c: "br", g: "C" },        mar: { n: "Marokko", c: "ma", g: "C" },
-  hai: { n: "Haiti", c: "ht", g: "C" },         sco: { n: "Skottland", c: "gb-sct", g: "C" },
-  usa: { n: "USA", c: "us", g: "D" },           par: { n: "Paraguay", c: "py", g: "D" },
-  aus: { n: "Australia", c: "au", g: "D" },     tur: { n: "Tyrkia", c: "tr", g: "D" },
-  ger: { n: "Tyskland", c: "de", g: "E" },      cuw: { n: "Curaçao", c: "cw", g: "E" },
+  mex: { n: "Mexico", c: "mx", g: "A" }, rsa: { n: "Sør-Afrika", c: "za", g: "A" },
+  kor: { n: "Sør-Korea", c: "kr", g: "A" }, cze: { n: "Tsjekkia", c: "cz", g: "A" },
+  can: { n: "Canada", c: "ca", g: "B" }, bih: { n: "Bosnia-Hercegovina", c: "ba", g: "B" },
+  qat: { n: "Qatar", c: "qa", g: "B" }, sui: { n: "Sveits", c: "ch", g: "B" },
+  bra: { n: "Brasil", c: "br", g: "C" }, mar: { n: "Marokko", c: "ma", g: "C" },
+  hai: { n: "Haiti", c: "ht", g: "C" }, sco: { n: "Skottland", c: "gb-sct", g: "C" },
+  usa: { n: "USA", c: "us", g: "D" }, par: { n: "Paraguay", c: "py", g: "D" },
+  aus: { n: "Australia", c: "au", g: "D" }, tur: { n: "Tyrkia", c: "tr", g: "D" },
+  ger: { n: "Tyskland", c: "de", g: "E" }, cuw: { n: "Curaçao", c: "cw", g: "E" },
   civ: { n: "Elfenbenskysten", c: "ci", g: "E" }, ecu: { n: "Ecuador", c: "ec", g: "E" },
-  ned: { n: "Nederland", c: "nl", g: "F" },     jpn: { n: "Japan", c: "jp", g: "F" },
-  swe: { n: "Sverige", c: "se", g: "F" },       tun: { n: "Tunisia", c: "tn", g: "F" },
-  bel: { n: "Belgia", c: "be", g: "G" },        egy: { n: "Egypt", c: "eg", g: "G" },
-  irn: { n: "Iran", c: "ir", g: "G" },          nzl: { n: "New Zealand", c: "nz", g: "G" },
-  esp: { n: "Spania", c: "es", g: "H" },        cpv: { n: "Kapp Verde", c: "cv", g: "H" },
-  ksa: { n: "Saudi-Arabia", c: "sa", g: "H" },  uru: { n: "Uruguay", c: "uy", g: "H" },
-  fra: { n: "Frankrike", c: "fr", g: "I" },     sen: { n: "Senegal", c: "sn", g: "I" },
-  irq: { n: "Irak", c: "iq", g: "I" },          nor: { n: "Norge", c: "no", g: "I" },
-  arg: { n: "Argentina", c: "ar", g: "J" },     alg: { n: "Algerie", c: "dz", g: "J" },
-  aut: { n: "Østerrike", c: "at", g: "J" },     jor: { n: "Jordan", c: "jo", g: "J" },
-  por: { n: "Portugal", c: "pt", g: "K" },      cod: { n: "DR Kongo", c: "cd", g: "K" },
-  uzb: { n: "Usbekistan", c: "uz", g: "K" },    col: { n: "Colombia", c: "co", g: "K" },
-  eng: { n: "England", c: "gb-eng", g: "L" },   cro: { n: "Kroatia", c: "hr", g: "L" },
-  gha: { n: "Ghana", c: "gh", g: "L" },         pan: { n: "Panama", c: "pa", g: "L" },
+  ned: { n: "Nederland", c: "nl", g: "F" }, jpn: { n: "Japan", c: "jp", g: "F" },
+  swe: { n: "Sverige", c: "se", g: "F" }, tun: { n: "Tunisia", c: "tn", g: "F" },
+  bel: { n: "Belgia", c: "be", g: "G" }, egy: { n: "Egypt", c: "eg", g: "G" },
+  irn: { n: "Iran", c: "ir", g: "G" }, nzl: { n: "New Zealand", c: "nz", g: "G" },
+  esp: { n: "Spania", c: "es", g: "H" }, cpv: { n: "Kapp Verde", c: "cv", g: "H" },
+  ksa: { n: "Saudi-Arabia", c: "sa", g: "H" }, uru: { n: "Uruguay", c: "uy", g: "H" },
+  fra: { n: "Frankrike", c: "fr", g: "I" }, sen: { n: "Senegal", c: "sn", g: "I" },
+  irq: { n: "Irak", c: "iq", g: "I" }, nor: { n: "Norge", c: "no", g: "I" },
+  arg: { n: "Argentina", c: "ar", g: "J" }, alg: { n: "Algerie", c: "dz", g: "J" },
+  aut: { n: "Østerrike", c: "at", g: "J" }, jor: { n: "Jordan", c: "jo", g: "J" },
+  por: { n: "Portugal", c: "pt", g: "K" }, cod: { n: "DR Kongo", c: "cd", g: "K" },
+  uzb: { n: "Usbekistan", c: "uz", g: "K" }, col: { n: "Colombia", c: "co", g: "K" },
+  eng: { n: "England", c: "gb-eng", g: "L" }, cro: { n: "Kroatia", c: "hr", g: "L" },
+  gha: { n: "Ghana", c: "gh", g: "L" }, pan: { n: "Panama", c: "pa", g: "L" },
 };
-const GROUPS = ["A","B","C","D","E","F","G","H","I","J","K","L"];
+const GROUPS = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L"];
 const GROUP_TEAMS = {
-  A:["mex","rsa","kor","cze"], B:["can","bih","qat","sui"], C:["bra","mar","hai","sco"],
-  D:["usa","par","aus","tur"], E:["ger","cuw","civ","ecu"], F:["ned","jpn","swe","tun"],
-  G:["bel","egy","irn","nzl"], H:["esp","cpv","ksa","uru"], I:["fra","sen","irq","nor"],
-  J:["arg","alg","aut","jor"], K:["por","cod","uzb","col"], L:["eng","cro","gha","pan"],
+  A: ["mex", "rsa", "kor", "cze"], B: ["can", "bih", "qat", "sui"], C: ["bra", "mar", "hai", "sco"],
+  D: ["usa", "par", "aus", "tur"], E: ["ger", "cuw", "civ", "ecu"], F: ["ned", "jpn", "swe", "tun"],
+  G: ["bel", "egy", "irn", "nzl"], H: ["esp", "cpv", "ksa", "uru"], I: ["fra", "sen", "irq", "nor"],
+  J: ["arg", "alg", "aut", "jor"], K: ["por", "cod", "uzb", "col"], L: ["eng", "cro", "gha", "pan"],
 };
 const R32 = [
-  { id:73, a:{t:"2",g:"A"}, b:{t:"2",g:"B"} },
-  { id:74, a:{t:"1",g:"C"}, b:{t:"2",g:"F"} },
-  { id:75, a:{t:"1",g:"E"}, b:{t:"3",gs:["A","B","C","D","F"]} },
-  { id:76, a:{t:"1",g:"F"}, b:{t:"2",g:"C"} },
-  { id:77, a:{t:"2",g:"E"}, b:{t:"2",g:"I"} },
-  { id:78, a:{t:"1",g:"I"}, b:{t:"3",gs:["C","D","F","G","H"]} },
-  { id:79, a:{t:"1",g:"A"}, b:{t:"3",gs:["C","E","F","H","I"]} },
-  { id:80, a:{t:"1",g:"L"}, b:{t:"3",gs:["E","H","I","J","K"]} },
-  { id:81, a:{t:"1",g:"G"}, b:{t:"3",gs:["A","E","H","I","J"]} },
-  { id:82, a:{t:"1",g:"D"}, b:{t:"3",gs:["B","E","F","I","J"]} },
-  { id:83, a:{t:"1",g:"H"}, b:{t:"2",g:"J"} },
-  { id:84, a:{t:"2",g:"K"}, b:{t:"2",g:"L"} },
-  { id:85, a:{t:"1",g:"B"}, b:{t:"3",gs:["E","F","G","I","J"]} },
-  { id:86, a:{t:"2",g:"D"}, b:{t:"2",g:"G"} },
-  { id:87, a:{t:"1",g:"J"}, b:{t:"2",g:"H"} },
-  { id:88, a:{t:"1",g:"K"}, b:{t:"3",gs:["D","E","I","J","L"]} },
+  { id: 73, a: { t: "2", g: "A" }, b: { t: "2", g: "B" } },
+  { id: 74, a: { t: "1", g: "C" }, b: { t: "2", g: "F" } },
+  { id: 75, a: { t: "1", g: "E" }, b: { t: "3", gs: ["A", "B", "C", "D", "F"] } },
+  { id: 76, a: { t: "1", g: "F" }, b: { t: "2", g: "C" } },
+  { id: 77, a: { t: "2", g: "E" }, b: { t: "2", g: "I" } },
+  { id: 78, a: { t: "1", g: "I" }, b: { t: "3", gs: ["C", "D", "F", "G", "H"] } },
+  { id: 79, a: { t: "1", g: "A" }, b: { t: "3", gs: ["C", "E", "F", "H", "I"] } },
+  { id: 80, a: { t: "1", g: "L" }, b: { t: "3", gs: ["E", "H", "I", "J", "K"] } },
+  { id: 81, a: { t: "1", g: "G" }, b: { t: "3", gs: ["A", "E", "H", "I", "J"] } },
+  { id: 82, a: { t: "1", g: "D" }, b: { t: "3", gs: ["B", "E", "F", "I", "J"] } },
+  { id: 83, a: { t: "1", g: "H" }, b: { t: "2", g: "J" } },
+  { id: 84, a: { t: "2", g: "K" }, b: { t: "2", g: "L" } },
+  { id: 85, a: { t: "1", g: "B" }, b: { t: "3", gs: ["E", "F", "G", "I", "J"] } },
+  { id: 86, a: { t: "2", g: "D" }, b: { t: "2", g: "G" } },
+  { id: 87, a: { t: "1", g: "J" }, b: { t: "2", g: "H" } },
+  { id: 88, a: { t: "1", g: "K" }, b: { t: "3", gs: ["D", "E", "I", "J", "L"] } },
 ];
 const R16 = [
-  { id:89,a:74,b:77 },{ id:90,a:73,b:75 },{ id:91,a:76,b:78 },{ id:92,a:79,b:80 },
-  { id:93,a:83,b:84 },{ id:94,a:81,b:82 },{ id:95,a:86,b:88 },{ id:96,a:85,b:87 },
+  { id: 89, a: 74, b: 77 }, { id: 90, a: 73, b: 75 }, { id: 91, a: 76, b: 78 }, { id: 92, a: 79, b: 80 },
+  { id: 93, a: 83, b: 84 }, { id: 94, a: 81, b: 82 }, { id: 95, a: 86, b: 88 }, { id: 96, a: 85, b: 87 },
 ];
-const QF = [{ id:97,a:89,b:90 },{ id:98,a:93,b:94 },{ id:99,a:91,b:92 },{ id:100,a:95,b:96 }];
-const SF = [{ id:101,a:97,b:98 },{ id:102,a:99,b:100 }];
+const QF = [{ id: 97, a: 89, b: 90 }, { id: 98, a: 93, b: 94 }, { id: 99, a: 91, b: 92 }, { id: 100, a: 95, b: 96 }];
+const SF = [{ id: 101, a: 97, b: 98 }, { id: 102, a: 99, b: 100 }];
 const FINAL_ID = 104, BRONZE_ID = 103;
 const TOTAL_PICKS = 32; // 16 + 8 + 4 + 2 + finale + bronse
 
 /* Bracket-oppsett: venstre side møter høyre side i finalen (som på plakaten) */
-const BRACKET_L = { r32: [74,77,73,75,83,84,81,82], r16: [89,90,93,94], qf: [97,98], sf: [101] };
-const BRACKET_R = { r32: [76,78,79,80,86,88,85,87], r16: [91,92,95,96], qf: [99,100], sf: [102] };
+const BRACKET_L = { r32: [74, 77, 73, 75, 83, 84, 81, 82], r16: [89, 90, 93, 94], qf: [97, 98], sf: [101] };
+const BRACKET_R = { r32: [76, 78, 79, 80, 86, 88, 85, 87], r16: [91, 92, 95, 96], qf: [99, 100], sf: [102] };
 
 const AWARDS = [
-  { key:"ts", label:"Toppscorer", icon:"⚽",
-    opts:["Kylian Mbappé","Erling Haaland","Harry Kane","Lamine Yamal","Vinícius Júnior","Julián Álvarez","Lionel Messi","Memphis Depay","Christian Pulisic","Cody Gakpo","Marcus Rashford","Antoine Griezmann"] },
-  { key:"gg", label:"Golden Glove (beste keeper)", icon:"🧤",
-    opts:["Emiliano Martínez","Unai Simón","Alisson Becker","Mike Maignan","Thibaut Courtois","Jordan Pickford","Diogo Costa","Yann Sommer","Marc-André ter Stegen","Gregor Kobel"] },
-  { key:"mvp", label:"Turneringens spiller", icon:"⭐",
-    opts:["Kylian Mbappé","Lamine Yamal","Jude Bellingham","Lionel Messi","Erling Haaland","Vinícius Júnior","Pedri","Jamal Musiala","Florian Wirtz","Martin Ødegaard","Harry Kane","Rodri"] },
-  { key:"ung", label:"Beste unge spiller", icon:"🌟",
-    opts:["Lamine Yamal","Pau Cubarsí","Estêvão","Endrick","Warren Zaïre-Emery","Désiré Doué","Franco Mastantuono","Kenan Yıldız","Lucas Bergvall","Ethan Nwaneri"] },
+  {
+    key: "ts", label: "Toppscorer", icon: "⚽",
+    opts: ["Kylian Mbappé", "Erling Haaland", "Harry Kane", "Lamine Yamal", "Vinícius Júnior", "Julián Álvarez", "Lionel Messi", "Memphis Depay", "Christian Pulisic", "Cody Gakpo", "Marcus Rashford", "Antoine Griezmann"]
+  },
+  {
+    key: "gg", label: "Golden Glove (beste keeper)", icon: "🧤",
+    opts: ["Emiliano Martínez", "Unai Simón", "Alisson Becker", "Mike Maignan", "Thibaut Courtois", "Jordan Pickford", "Diogo Costa", "Yann Sommer", "Marc-André ter Stegen", "Gregor Kobel"]
+  },
+  {
+    key: "mvp", label: "Turneringens spiller", icon: "⭐",
+    opts: ["Kylian Mbappé", "Lamine Yamal", "Jude Bellingham", "Lionel Messi", "Erling Haaland", "Vinícius Júnior", "Pedri", "Jamal Musiala", "Florian Wirtz", "Martin Ødegaard", "Harry Kane", "Rodri"]
+  },
+  {
+    key: "ung", label: "Beste unge spiller", icon: "🌟",
+    opts: ["Lamine Yamal", "Pau Cubarsí", "Estêvão", "Endrick", "Warren Zaïre-Emery", "Désiré Doué", "Franco Mastantuono", "Kenan Yıldız", "Lucas Bergvall", "Ethan Nwaneri"]
+  },
 ];
 const STAGE_LABELS = [
-  { key:"r16", label:"Til åttedelsfinale", count:16 },
-  { key:"qf",  label:"Til kvartfinale",    count:8 },
-  { key:"sf",  label:"Til semifinale",     count:4 },
-  { key:"fin", label:"Til finalen",        count:2 },
-  { key:"win", label:"Verdensmester",      count:1 },
+  { key: "r16", label: "Til åttedelsfinale", count: 16 },
+  { key: "qf", label: "Til kvartfinale", count: 8 },
+  { key: "sf", label: "Til semifinale", count: 4 },
+  { key: "fin", label: "Til finalen", count: 2 },
+  { key: "win", label: "Verdensmester", count: 1 },
 ];
 
 /* ---------------- Tilstand ---------------- */
@@ -102,7 +110,7 @@ const state = {
 
 /* ---------------- Hjelpere ---------------- */
 const $ = (sel) => document.querySelector(sel);
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const norm = (s) => (s || "").trim().toLowerCase();
 const flag = (id, big) =>
   `<img class="flag${big ? " big" : ""}" alt="" loading="lazy"
@@ -124,7 +132,7 @@ async function api(path, method = "GET", body) {
 function defaultPred() {
   const groups = {};
   GROUPS.forEach((g) => (groups[g] = [...GROUP_TEAMS[g]]));
-  return { groups, thirds: [], ko: {}, awards: { ts:"", gg:"", mvp:"", ung:"" }, submittedAt: null };
+  return { groups, thirds: [], ko: {}, awards: { ts: "", gg: "", mvp: "", ung: "" }, submittedAt: null };
 }
 
 /* Samme sluttspill-logikk som på serveren */
@@ -192,11 +200,25 @@ function resolveBracket(pred) {
 /* ---------------- Render ---------------- */
 function render() {
   const app = $("#app");
+  const prevScrollX = window.scrollX;
+  const prevScrollY = window.scrollY;
+  const prevBracketLeft = app.querySelector(".bracket-scroll")?.scrollLeft || 0;
+  const prevBracketTop = app.querySelector(".bracket-scroll")?.scrollTop || 0;
+
   app.classList.toggle("wide", state.view === "predict" && state.step === 2);
   if (state.view === "login") app.innerHTML = viewLogin();
   else if (state.view === "predict") app.innerHTML = viewPredict();
   else if (state.view === "ranking") app.innerHTML = viewRanking();
   else if (state.view === "admin") app.innerHTML = viewAdmin();
+
+  requestAnimationFrame(() => {
+    const nextBracket = app.querySelector(".bracket-scroll");
+    if (nextBracket) {
+      nextBracket.scrollLeft = prevBracketLeft;
+      nextBracket.scrollTop = prevBracketTop;
+    }
+    window.scrollTo(prevScrollX, prevScrollY);
+  });
 }
 const msgHtml = () => (state.msg ? `<div class="${state.msg.type === "ok" ? "msg-ok" : "msg-err"}">${esc(state.msg.text)}</div>` : "");
 
@@ -241,7 +263,7 @@ function viewPredict() {
   const tLeft = msLeft > 0 ? `${Math.floor(msLeft / 36e5)}t ${Math.floor((msLeft % 36e5) / 6e4)}m igjen` : "";
   const sub = locked
     ? "Fristen er ute – tipset er låst. 🔒"
-    : `Frist: ${dl.toLocaleString("no-NO", { weekday:"short", day:"numeric", month:"short", hour:"2-digit", minute:"2-digit" })} · ${tLeft}`;
+    : `Frist: ${dl.toLocaleString("no-NO", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · ${tLeft}`;
 
   if (locked)
     return banner(`Hei, ${esc(state.name)} 👋`, sub) + `
@@ -263,7 +285,7 @@ function viewPredict() {
 
   return banner(`Hei, ${esc(state.name)} 👋`, sub) + `
     <div class="steps">${steps.map((s, i) =>
-      `<div class="step${state.step === i ? " on" : done[i] ? " done" : ""}" data-act="step" data-i="${i}">${s}</div>`).join("")}
+    `<div class="step${state.step === i ? " on" : done[i] ? " done" : ""}" data-act="step" data-i="${i}">${s}</div>`).join("")}
     </div>
     ${body}
     <div class="bottombar"><div class="in">
@@ -297,10 +319,10 @@ function stepThirds(p, ok) {
       <span class="counter">${p.thirds.length}/8 valgt</span></div>
     <div class="note" style="margin:8px 0 4px">Dette er lagene du satte på 3.-plass. Velg de 8 du tror går til sluttspillet.</div>
     ${GROUPS.map((g) => {
-      const t = p.groups[g][2], on = p.thirds.includes(t);
-      return `<div class="checkrow${on ? " on" : ""}" data-act="third" data-t="${t}">
+    const t = p.groups[g][2], on = p.thirds.includes(t);
+    return `<div class="checkrow${on ? " on" : ""}" data-act="third" data-t="${t}">
         <span class="pos t">${g}</span>${teamHtml(t)}<span class="mark">${on ? "✓" : "○"}</span></div>`;
-    }).join("")}
+  }).join("")}
   </div>
   <button class="btn full" data-act="step" data-i="2" ${ok ? "" : "disabled"}>
     ${ok ? "Neste: sluttspillet →" : "Velg " + (8 - p.thirds.length) + " til"}</button>`;
@@ -430,7 +452,7 @@ function pickSummary(pred) {
       <b>Semifinalister:</b> ${list(bk.stage.sf) || "–"}<br>
       <b>Bronsevinner:</b> ${bk.stage.bronze.length ? list(bk.stage.bronze) : "–"}</div>
     <div class="detail"><b>Gruppevinnere:</b><div>${GROUPS.map((g) =>
-      `<span class="chip">${g}: ${flag(pred.groups[g][0])} ${esc(TEAMS[pred.groups[g][0]].n)}</span>`).join("")}</div>
+    `<span class="chip">${g}: ${flag(pred.groups[g][0])} ${esc(TEAMS[pred.groups[g][0]].n)}</span>`).join("")}</div>
       <b>Treere videre:</b><div>${list(pred.thirds || []) || "–"}</div></div>
     <div class="detail">${AWARDS.map((a) =>
       `<div>${a.icon} <b>${a.label}:</b> ${esc((pred.awards && pred.awards[a.key] || "").trim()) || "–"}</div>`).join("")}</div>`;
@@ -439,14 +461,14 @@ function pickSummary(pred) {
 /* ---- admin ---- */
 function viewAdmin() {
   const a = state.admin;
-  const tabs = [["spillere","Spillere"],["resultater","Resultater"],["innstillinger","Innstillinger"]];
+  const tabs = [["spillere", "Spillere"], ["resultater", "Resultater"], ["innstillinger", "Innstillinger"]];
   let body = "";
   if (a.tab === "spillere") body = adminPlayers(a);
   else if (a.tab === "resultater") body = adminResults(a);
   else body = adminSettings(a);
   return banner("Kontrollrom 🎛️", "Du er logget inn som admin.") + `
     <div class="tabbar">${tabs.map(([k, l]) =>
-      `<button class="tab${a.tab === k ? " on" : ""}" data-act="admin-tab" data-k="${k}">${l}</button>`).join("")}
+    `<button class="tab${a.tab === k ? " on" : ""}" data-act="admin-tab" data-k="${k}">${l}</button>`).join("")}
       <button class="tab" data-act="nav-ranking">Resultatliste →</button></div>
     ${msgHtml()}${body}`;
 }
@@ -464,6 +486,15 @@ function adminPlayers(a) {
       : `<div class="note">Ingen spillere ennå.</div>`;
   }
   return `<div class="card">
+    <div class="eyebrow">Backup av tips</div>
+    <div class="note" style="margin:6px 0">Last ned alle tips og spillere som en JSON-fil. Du kan bruke samme fil til å gjenopprette alt senere.</div>
+    <div class="row" style="gap:8px;flex-wrap:wrap">
+      <button class="btn sec" data-act="export-data" ${state.busy ? "disabled" : ""}>⬇️ Eksporter tips</button>
+      <button class="btn sec" data-act="import-data" ${state.busy ? "disabled" : ""}>⬆️ Importer tips</button>
+      <input id="import-file" type="file" accept="application/json" style="display:none" data-act="import-file">
+    </div>
+  </div>
+  <div class="card">
     <div class="eyebrow">Legg til spiller</div>
     <div class="row" style="margin-top:8px">
       <input id="new-player" class="input" placeholder="Navn (f.eks. Ola)" data-enter="add-player">
@@ -488,10 +519,10 @@ function adminResults(a) {
     <div class="row between"><div class="eyebrow">2 · Treere som gikk videre</div>
       <span class="counter">${(r.thirds || []).length}/8</span></div>
     ${GROUPS.map((g) => {
-      const t = r.groups[g][2], on = (r.thirds || []).includes(t);
-      return `<div class="checkrow${on ? " on" : ""}" data-act="res-third" data-t="${t}">
+    const t = r.groups[g][2], on = (r.thirds || []).includes(t);
+    return `<div class="checkrow${on ? " on" : ""}" data-act="res-third" data-t="${t}">
         <span class="pos t">${g}</span>${teamHtml(t)}<span class="mark">${on ? "✓" : "○"}</span></div>`;
-    }).join("")}</div>`;
+  }).join("")}</div>`;
 
   const advancing = r.groups
     ? [...GROUPS.flatMap((g) => r.groups[g].slice(0, 2)), ...(r.thirds || [])]
@@ -507,10 +538,10 @@ function adminResults(a) {
       <span class="counter">${(r.stages[s.key] || []).length}/${s.count}</span></div>
     <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:8px">
       ${stageOptions(s.key).map((t) => {
-        const on = (r.stages[s.key] || []).includes(t);
-        return `<span class="chip pick${on ? " sel" : ""}" data-act="res-stage" data-k="${s.key}" data-t="${t}" data-max="${s.count}">
+    const on = (r.stages[s.key] || []).includes(t);
+    return `<span class="chip pick${on ? " sel" : ""}" data-act="res-stage" data-k="${s.key}" data-t="${t}" data-max="${s.count}">
           ${flag(t)} ${esc(TEAMS[t].n)} ${on ? "✓" : ""}</span>`;
-      }).join("")}
+  }).join("")}
     </div></div>`).join("");
 
   const sfTeams = (r.stages.sf || []).length ? r.stages.sf : advancing;
@@ -652,6 +683,25 @@ document.addEventListener("click", async (e) => {
 
   /* admin */
   if (act === "admin-tab") { a.tab = el.dataset.k; state.msg = null; return render(); }
+  if (act === "export-data") {
+    state.busy = true; state.msg = null; render();
+    try {
+      const data = await api("/admin/export");
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `gamba-tips-${new Date().toISOString().slice(0, 10)}.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+      state.msg = { type: "ok", text: "Tips eksportert ✓" };
+    } catch (err) { state.msg = { type: "err", text: err.message }; }
+    state.busy = false; return render();
+  }
+  if (act === "import-data") {
+    document.getElementById("import-file")?.click();
+    return;
+  }
   if (act === "add-player") {
     const name = $("#new-player").value.trim();
     if (!name) return;
@@ -722,7 +772,7 @@ document.addEventListener("click", async (e) => {
   }
 });
 
-document.addEventListener("change", (e) => {
+document.addEventListener("change", async (e) => {
   const el = e.target.closest("[data-act]");
   if (!el) return;
   const act = el.dataset.act;
@@ -733,6 +783,19 @@ document.addEventListener("change", (e) => {
   }
   if (act === "set-deadline") state.admin.draftDeadline = new Date(el.value).toISOString();
   if (act === "set-phase") state.admin.draftPhase = el.value;
+  if (act === "import-file") {
+    const file = el.files && el.files[0];
+    if (!file) return;
+    state.busy = true; state.msg = null; render();
+    try {
+      const text = await file.text();
+      const data = JSON.parse(text);
+      await api("/admin/import", "POST", { data });
+      await loadAdmin();
+      state.msg = { type: "ok", text: "Tips importert ✓" };
+    } catch (err) { state.msg = { type: "err", text: err.message }; }
+    state.busy = false; el.value = ""; return render();
+  }
 });
 
 document.addEventListener("input", (e) => {

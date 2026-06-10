@@ -236,6 +236,26 @@ function requireAdmin(req, res, next) {
   if (req.session.role !== "admin") return res.status(403).json({ error: "Krever admin." });
   next();
 }
+function normalizeImportedData(payload) {
+  const players = Array.isArray(payload && payload.players) ? payload.players : [];
+  const preds = payload && payload.preds && typeof payload.preds === "object" ? payload.preds : {};
+  const seen = new Set();
+  const normalizedPlayers = [];
+  players.forEach((entry) => {
+    const name = String(entry && entry.name || "").trim().slice(0, 30);
+    let code = String(entry && entry.code || "").toUpperCase().trim();
+    if (!name || !code) return;
+    if (code === db.meta.adminCode || seen.has(code)) return;
+    seen.add(code);
+    normalizedPlayers.push({ name, code });
+  });
+  const normalizedPreds = {};
+  normalizedPlayers.forEach((player) => {
+    const pred = preds[player.code];
+    if (pred && typeof pred === "object") normalizedPreds[player.code] = { ...pred, name: pred.name || player.name };
+  });
+  return { players: normalizedPlayers, preds: normalizedPreds };
+}
 
 app.get("/api/meta", (req, res) => res.json(publicMeta()));
 
@@ -298,6 +318,23 @@ app.get("/api/ranking", requireAuth, (req, res) => {
 });
 
 /* ---- Admin ---- */
+app.get("/api/admin/export", requireAuth, requireAdmin, (req, res) => {
+  res.json({
+    exportedAt: new Date().toISOString(),
+    players: db.players.map((p) => ({ ...p })),
+    preds: db.preds,
+  });
+});
+app.post("/api/admin/import", requireAuth, requireAdmin, (req, res) => {
+  const payload = req.body && req.body.data;
+  if (!payload || typeof payload !== "object") return res.status(400).json({ error: "Mangler importdata." });
+  const imported = normalizeImportedData(payload);
+  if (!imported.players.length) return res.status(400).json({ error: "Fant ingen spillere i importfilen." });
+  db.players = imported.players;
+  db.preds = imported.preds;
+  saveDb();
+  res.json({ ok: true, imported: imported.players.length });
+});
 app.get("/api/admin/players", requireAuth, requireAdmin, (req, res) => {
   res.json({
     players: db.players.map((p) => ({ ...p, submitted: !!(db.preds[p.code] && db.preds[p.code].submittedAt) })),
