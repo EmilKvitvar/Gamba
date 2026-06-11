@@ -495,7 +495,7 @@ function viewRanking() {
               Sluttspill <b>${row.br.slutt}</b> · Priser <b>${row.br.priser}</b></div>`);
           if (!r.showPicks) detail += `<div class="note">Tipsene blir synlige når fristen har gått ut. 🤫</div>`;
           else if (!row.picks) detail += `<div class="note">Denne spilleren leverte aldri et tips.</div>`;
-          else detail += pickSummary(row.picks, r.results);
+          else detail += pickSummary(row.picks, r.results, row.det);
           detail += `</div>`;
         }
         return `<div class="rankrow" data-act="rank-open" data-i="${i}">
@@ -507,11 +507,16 @@ function viewRanking() {
   return banner("Resultatliste", "Poengene oppdateres når resultater legges inn.", state.role === "admin" ? "nav-admin" : "nav-predict") + body;
 }
 
-function pickSummary(pred, results) {
+function pickSummary(pred, results, det) {
   const bk = resolveBracket(pred);
   const champ = bk.stage.win[0];
   const res = results || {};
   const stages = res.stages || {};
+  /* poengmerke oppe til høyre i hver seksjon, vises når fasit finnes */
+  const ptsBadge = (earned, max, show) =>
+    show ? `<span class="sec-pts">${earned}/${max} p</span>` : "";
+  const secHead = (label, earned, max, show) =>
+    `<div class="sec-head"><b>${label}</b>${ptsBadge(earned, max, show)}</div>`;
   /* chips som farges grønn/rød mot fasit (uten fasit: nøytral) */
   const listVs = (ids, actual) => {
     const has = Array.isArray(actual) && actual.length > 0;
@@ -520,35 +525,73 @@ function pickSummary(pred, results) {
       return `<span class="chip${cls}">${flag(t)} ${esc(TEAMS[t].n)}</span>`;
     }).join("");
   };
-  /* gruppelinje med poeng (0/1/2p) og fade i riktig farge */
+  /* gruppelinje: grønn 2p / gul 1p / rød 0p på topp 2-radene.
+     3.-plassraden farges bare hvis laget var valgt som treer (grønn/rød). */
   const groupRow = (g, t, i) => {
     const act = res.groups && res.groups[g];
     let cls = "", pts = "";
     if (act) {
       const p = act[i] === t ? 2 : i < 2 && act.slice(0, 2).includes(t) ? 1 : 0;
-      cls = " hit" + p;
-      pts = `<span class="mini-pts">${p}p</span>`;
+      if (p === 2) { cls = " hit2"; pts = `<span class="mini-pts">2p</span>`; }
+      else if (p === 1) { cls = " hit1"; pts = `<span class="mini-pts">1p</span>`; }
+      else if (i < 2) { cls = " hit0"; pts = `<span class="mini-pts">0p</span>`; }
+      else if (i === 2 && (pred.thirds || []).includes(t) && Array.isArray(res.thirds) && res.thirds.length) {
+        cls = res.thirds.includes(t) ? " hitT" : " hit0";
+      }
     }
     return `<div class="mini-row${cls}">
       <span class="mini-pos${i < 2 ? " q" : i === 2 ? " t" : ""}">${i + 1}</span>
       ${flag(t)} <span class="mini-name">${esc(TEAMS[t].n)}</span>${pts}</div>`;
   };
+  /* poengsum per gruppe (maks 8) til visning i kortoverskriften */
+  const groupPts = (g) => {
+    const act = res.groups && res.groups[g];
+    if (!act) return "";
+    let s = 0;
+    pred.groups[g].forEach((t, i) => {
+      s += act[i] === t ? 2 : i < 2 && act.slice(0, 2).includes(t) ? 1 : 0;
+    });
+    return `<span class="gh-pts">${s}/8p</span>`;
+  };
+  /* prislinje med ✓/✗ når fasit er satt */
+  const awardLine = (a) => {
+    const mine = ((pred.awards && pred.awards[a.key]) || "").trim();
+    const fact = ((res.awards && res.awards[a.key]) || "").trim();
+    let mark = "";
+    if (mine && fact) mark = norm(mine) === norm(fact)
+      ? ' <span class="aw-hit">✓ 5p</span>'
+      : ' <span class="aw-miss">✗ 0p</span>';
+    return `<div>${a.icon} <b>${a.label}:</b> ${esc(mine) || "–"}${mark}</div>`;
+  };
+  const d = det || null;
+  const anyAwardFact = res.awards && Object.values(res.awards).some((v) => (v || "").trim());
+  const anyGroupFact = res.groups && Object.keys(res.groups).some((g) => res.groups[g]);
+  /* én knockout-runde: sentrert overskrift (med poeng) + boks med chips */
+  const koRound = (head, chips, show, ptsEarned, max, big) => `
+    <div class="round-head"><span>${head}</span>${show && d ? `<span class="sec-pts">${ptsEarned}/${max} p</span>` : ""}</div>
+    <div class="detail ko-box${big ? " final-box" : ""}">${chips || "–"}</div>`;
   return `
-    ${champ ? `<div class="trophy-line">🏆 Tippet verdensmester: ${flag(champ, true)} ${esc(TEAMS[champ].n)}</div>` : ""}
-    <div class="detail"><b>Finale:</b> ${bk.stage.fin.length ? listVs(bk.stage.fin, stages.fin) : "–"}<br>
-      <b>Semifinalister:</b> ${listVs(bk.stage.sf, stages.sf) || "–"}<br>
-      <b>Kvartfinalister:</b> ${listVs(bk.stage.qf, stages.qf) || "–"}<br>
-      <b>Til åttedelsfinalen:</b> ${listVs(bk.stage.r16, stages.r16) || "–"}<br>
-      <b>Bronsevinner:</b> ${bk.stage.bronze.length ? listVs(bk.stage.bronze, res.bronze ? [res.bronze] : null) : "–"}</div>
-    <div class="detail"><b>Gruppene slik de tippet dem</b> <span class="note">(scroll sidelengs →)</span>
+    <div class="detail">
+      ${secHead("Gruppene slik de tippet dem", d ? d.gruppe.pts : 0, 96, anyGroupFact && d)}
+      <span class="note">(scroll sidelengs →)</span>
       <div class="groups-scroll">${GROUPS.map((g) => `
-        <div class="mini-group"><div class="gh">Gruppe ${g}</div>
+        <div class="mini-group"><div class="gh"><span>Gruppe ${g}</span>${groupPts(g)}</div>
           ${pred.groups[g].map((t, i) => groupRow(g, t, i)).join("")}
         </div>`).join("")}
       </div>
-      <b>Treere videre:</b><div>${listVs(pred.thirds || [], res.thirds) || "–"}</div></div>
-    <div class="detail">${AWARDS.map((a) =>
-    `<div>${a.icon} <b>${a.label}:</b> ${esc((pred.awards && pred.awards[a.key] || "").trim()) || "–"}</div>`).join("")}</div>`;
+      ${secHead("Treere videre", d ? d.tredje.pts : 0, 8, Array.isArray(res.thirds) && res.thirds.length > 0 && d)}
+      <div>${listVs(pred.thirds || [], res.thirds) || "–"}</div>
+    </div>
+    <div class="ko-title">Knockout-stage</div>
+    ${koRound("Åttedelsfinalen", listVs(bk.stage.r16, stages.r16), (stages.r16 || []).length > 0, d ? d.r16.pts : 0, 32)}
+    ${koRound("Kvartfinalen", listVs(bk.stage.qf, stages.qf), (stages.qf || []).length > 0, d ? d.qf.pts : 0, 32)}
+    ${koRound("Semifinalen", listVs(bk.stage.sf, stages.sf), (stages.sf || []).length > 0, d ? d.sf.pts : 0, 24)}
+    ${koRound("Finalen", listVs(bk.stage.fin, stages.fin), (stages.fin || []).length > 0, d ? d.fin.pts : 0, 16, true)}
+    ${champ ? `<div class="trophy-line">🏆 Tippet verdensmester: ${flag(champ, true)} ${esc(TEAMS[champ].n)}
+      ${(stages.win || []).length && d ? `<span class="sec-pts" style="margin-left:auto">${d.win.pts}/10 p</span>` : ""}</div>` : ""}
+    ${koRound("Bronsefinalen", bk.stage.bronze.length ? listVs(bk.stage.bronze, res.bronze ? [res.bronze] : null) : "", !!res.bronze, d ? d.bronze.pts : 0, 4)}
+    <div class="round-head"><span>Premier</span>${anyAwardFact && d ? `<span class="sec-pts">${d.priser.pts}/20 p</span>` : ""}</div>
+    <div class="detail">${AWARDS.map(awardLine).join("")}</div>`;
 }
 
 /* poengnedbryting per kategori i resultatlisten */
@@ -624,24 +667,32 @@ function adminPlayers(a) {
 function adminResults(a) {
   if (!a.results) return `<div class="center-load"><span class="spin"></span></div>`;
   const r = a.results;
-  let groupsHtml;
-  if (!r.groups)
-    groupsHtml = `<div class="note" style="margin:8px 0">Når turneringen er i gang: aktiver tabellene og
-      hold rekkefølgen oppdatert etter hver kampdag – poengene regnes ut live hos alle.</div>
-      <button class="btn sec" data-act="res-activate">Aktiver gruppetabeller</button>`;
-  else groupsHtml = GROUPS.map((g) => groupCard("Gruppe " + g, r.groups[g], "res-move", g)).join("");
+  const rg = r.groups || {};
+  const activeG = GROUPS.filter((g) => rg[g]);
+  const groupsHtml = `<div class="note" style="margin:8px 0">Aktiver hver gruppe når de første kampene i den
+      er spilt – poeng telles bare for aktiverte grupper. Hold rekkefølgen oppdatert etter hver kampdag,
+      så oppdateres poengene live hos alle.</div>
+    ${activeG.length < 12 ? `<button class="btn sec" data-act="res-activate" style="margin-bottom:8px">Aktiver alle gruppene (${12 - activeG.length} gjenstår)</button>` : ""}
+    ${GROUPS.map((g) =>
+    rg[g]
+      ? groupCard("Gruppe " + g, rg[g], "res-move", g) +
+      `<button class="btn ghost" data-act="res-deactivate-one" data-g="${g}" style="margin:-4px 0 12px;font-size:12.5px;padding:7px 12px">Skru av gruppe ${g} (tell ikke poeng)</button>`
+      : `<div class="teamrow"><span class="tname">Gruppe ${g}</span>
+            <button class="btn sec" data-act="res-activate-one" data-g="${g}" style="padding:8px 14px">Aktiver</button></div>`
+  ).join("")}`;
 
-  const thirdsHtml = !r.groups ? "" : `<div class="card">
+  const thirdsHtml = !activeG.length ? "" : `<div class="card">
     <div class="row between"><div class="eyebrow">2 · Treere som gikk videre</div>
       <span class="counter">${(r.thirds || []).length}/8</span></div>
-    ${GROUPS.map((g) => {
-    const t = r.groups[g][2], on = (r.thirds || []).includes(t);
+    ${activeG.map((g) => {
+    const t = rg[g][2], on = (r.thirds || []).includes(t);
     return `<div class="checkrow${on ? " on" : ""}" data-act="res-third" data-t="${t}">
         <span class="pos t">${g}</span>${teamHtml(t)}<span class="mark">${on ? "✓" : "○"}</span></div>`;
-  }).join("")}</div>`;
+  }).join("")}
+    ${activeG.length < 12 ? `<div class="note" style="margin-top:6px">Treere fra grupper som ikke er aktivert ennå, dukker opp her etter hvert.</div>` : ""}</div>`;
 
-  const advancing = r.groups
-    ? [...GROUPS.flatMap((g) => r.groups[g].slice(0, 2)), ...(r.thirds || [])]
+  const advancing = activeG.length
+    ? [...activeG.flatMap((g) => rg[g].slice(0, 2)), ...(r.thirds || [])]
     : Object.keys(TEAMS);
   const stageOptions = (key) => {
     const i = STAGE_LABELS.findIndex((s) => s.key === key);
@@ -889,8 +940,20 @@ document.addEventListener("click", async (e) => {
     return;
   }
   if (act === "res-activate") {
-    a.results.groups = {};
-    GROUPS.forEach((g) => (a.results.groups[g] = [...GROUP_TEAMS[g]]));
+    a.results.groups = a.results.groups || {};
+    GROUPS.forEach((g) => { if (!a.results.groups[g]) a.results.groups[g] = [...GROUP_TEAMS[g]]; });
+    return render();
+  }
+  if (act === "res-activate-one") {
+    a.results.groups = a.results.groups || {};
+    if (!a.results.groups[el.dataset.g]) a.results.groups[el.dataset.g] = [...GROUP_TEAMS[el.dataset.g]];
+    return render();
+  }
+  if (act === "res-deactivate-one") {
+    const g = el.dataset.g;
+    if (!confirm(`Skru av gruppe ${g}? Rekkefølgen du har satt i den glemmes, og gruppen teller ikke poeng før du aktiverer den igjen.`)) return;
+    delete a.results.groups[g];
+    a.results.thirds = (a.results.thirds || []).filter((t) => TEAMS[t].g !== g);
     return render();
   }
   if (act === "res-move") {
