@@ -224,37 +224,57 @@ function resolveBracket(pred) {
 
 function scorePred(pred, results) {
   const br = { gruppe: 0, tredje: 0, slutt: 0, priser: 0 };
-  if (!pred) return { total: 0, br };
+  // detaljert nedbryting: poeng + antall riktige per kategori
+  const det = {
+    gruppe: { pts: 0, hits: 0 },   // hits = riktige eksakte plasseringer
+    tredje: { pts: 0, hits: 0 },
+    r16: { pts: 0, hits: 0 },
+    qf: { pts: 0, hits: 0 },
+    sf: { pts: 0, hits: 0 },
+    fin: { pts: 0, hits: 0 },
+    win: { pts: 0, hits: 0 },
+    bronze: { pts: 0, hits: 0 },
+    priser: { pts: 0, hits: 0 },
+  };
+  if (!pred) return { total: 0, br, det };
   const res = results || {};
   if (res.groups) {
     GROUPS.forEach((g) => {
       const act = res.groups[g], p = pred.groups && pred.groups[g];
       if (!act || !p) return;
       p.forEach((t, i) => {
-        if (act[i] === t) br.gruppe += PTS.exactPos;
-        else if (i < 2 && act.slice(0, 2).includes(t)) br.gruppe += PTS.top2;
+        if (act[i] === t) { det.gruppe.pts += PTS.exactPos; det.gruppe.hits += 1; }
+        else if (i < 2 && act.slice(0, 2).includes(t)) det.gruppe.pts += PTS.top2;
       });
     });
   }
   if (Array.isArray(res.thirds)) {
-    (pred.thirds || []).forEach((t) => { if (res.thirds.includes(t)) br.tredje += PTS.third; });
+    (pred.thirds || []).forEach((t) => {
+      if (res.thirds.includes(t)) { det.tredje.pts += PTS.third; det.tredje.hits += 1; }
+    });
   }
   const { stage } = resolveBracket(pred);
   if (res.stages) {
     STAGES.forEach((s) => {
       const act = res.stages[s.key] || [];
-      (stage[s.key] || []).forEach((t) => { if (act.includes(t)) br.slutt += s.pts; });
+      (stage[s.key] || []).forEach((t) => {
+        if (act.includes(t)) { det[s.key].pts += s.pts; det[s.key].hits += 1; }
+      });
     });
   }
-  if (res.bronze && stage.bronze[0] === res.bronze) br.slutt += PTS.bronze;
+  if (res.bronze && stage.bronze[0] === res.bronze) { det.bronze.pts += PTS.bronze; det.bronze.hits = 1; }
   if (res.awards) {
     AWARD_KEYS.forEach((k) => {
       const mine = norm(pred.awards && pred.awards[k]);
       const fact = norm(res.awards[k]);
-      if (mine && fact && mine === fact) br.priser += PTS.award;
+      if (mine && fact && mine === fact) { det.priser.pts += PTS.award; det.priser.hits += 1; }
     });
   }
-  return { total: br.gruppe + br.tredje + br.slutt + br.priser, br };
+  br.gruppe = det.gruppe.pts;
+  br.tredje = det.tredje.pts;
+  br.slutt = det.r16.pts + det.qf.pts + det.sf.pts + det.fin.pts + det.win.pts + det.bronze.pts;
+  br.priser = det.priser.pts;
+  return { total: br.gruppe + br.tredje + br.slutt + br.priser, br, det };
 }
 
 /* ---------------- Hjelpere ---------------- */
@@ -374,6 +394,7 @@ app.get("/api/ranking", requireAuth, (req, res) => {
       name: p.name,
       total: sc.total,
       br: sc.br,
+      det: sc.det,
       submitted: !!(pred && pred.submittedAt),
       picks: showPicks ? pred : undefined,
     };

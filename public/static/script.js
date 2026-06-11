@@ -488,12 +488,14 @@ function viewRanking() {
         const open = state.openRow === i;
         let detail = "";
         if (open) {
-          detail = `<div style="padding:0 6px 12px">
-            <div class="detail">Gruppespill <b>${row.br.gruppe}</b> · 3.-plasser <b>${row.br.tredje}</b> ·
-              Sluttspill <b>${row.br.slutt}</b> · Priser <b>${row.br.priser}</b></div>`;
+          detail = `<div style="padding:0 6px 12px">` +
+            (row.det
+              ? scoreBreakdown(row.det, row.total)
+              : `<div class="detail">Gruppespill <b>${row.br.gruppe}</b> · 3.-plasser <b>${row.br.tredje}</b> ·
+              Sluttspill <b>${row.br.slutt}</b> · Priser <b>${row.br.priser}</b></div>`);
           if (!r.showPicks) detail += `<div class="note">Tipsene blir synlige når fristen har gått ut. 🤫</div>`;
           else if (!row.picks) detail += `<div class="note">Denne spilleren leverte aldri et tips.</div>`;
-          else detail += pickSummary(row.picks);
+          else detail += pickSummary(row.picks, r.results);
           detail += `</div>`;
         }
         return `<div class="rankrow" data-act="rank-open" data-i="${i}">
@@ -505,26 +507,66 @@ function viewRanking() {
   return banner("Resultatliste", "Poengene oppdateres når resultater legges inn.", state.role === "admin" ? "nav-admin" : "nav-predict") + body;
 }
 
-function pickSummary(pred) {
+function pickSummary(pred, results) {
   const bk = resolveBracket(pred);
   const champ = bk.stage.win[0];
-  const list = (ids) => ids.map((t) => `<span class="chip">${flag(t)} ${esc(TEAMS[t].n)}</span>`).join("");
+  const res = results || {};
+  const stages = res.stages || {};
+  /* chips som farges grønn/rød mot fasit (uten fasit: nøytral) */
+  const listVs = (ids, actual) => {
+    const has = Array.isArray(actual) && actual.length > 0;
+    return ids.map((t) => {
+      const cls = has ? (actual.includes(t) ? " hit" : " miss") : "";
+      return `<span class="chip${cls}">${flag(t)} ${esc(TEAMS[t].n)}</span>`;
+    }).join("");
+  };
+  /* gruppelinje med poeng (0/1/2p) og fade i riktig farge */
+  const groupRow = (g, t, i) => {
+    const act = res.groups && res.groups[g];
+    let cls = "", pts = "";
+    if (act) {
+      const p = act[i] === t ? 2 : i < 2 && act.slice(0, 2).includes(t) ? 1 : 0;
+      cls = " hit" + p;
+      pts = `<span class="mini-pts">${p}p</span>`;
+    }
+    return `<div class="mini-row${cls}">
+      <span class="mini-pos${i < 2 ? " q" : i === 2 ? " t" : ""}">${i + 1}</span>
+      ${flag(t)} <span class="mini-name">${esc(TEAMS[t].n)}</span>${pts}</div>`;
+  };
   return `
     ${champ ? `<div class="trophy-line">🏆 Tippet verdensmester: ${flag(champ, true)} ${esc(TEAMS[champ].n)}</div>` : ""}
-    <div class="detail"><b>Finale:</b> ${bk.stage.fin.length ? list(bk.stage.fin) : "–"}<br>
-      <b>Semifinalister:</b> ${list(bk.stage.sf) || "–"}<br>
-      <b>Bronsevinner:</b> ${bk.stage.bronze.length ? list(bk.stage.bronze) : "–"}</div>
+    <div class="detail"><b>Finale:</b> ${bk.stage.fin.length ? listVs(bk.stage.fin, stages.fin) : "–"}<br>
+      <b>Semifinalister:</b> ${listVs(bk.stage.sf, stages.sf) || "–"}<br>
+      <b>Kvartfinalister:</b> ${listVs(bk.stage.qf, stages.qf) || "–"}<br>
+      <b>Til åttedelsfinalen:</b> ${listVs(bk.stage.r16, stages.r16) || "–"}<br>
+      <b>Bronsevinner:</b> ${bk.stage.bronze.length ? listVs(bk.stage.bronze, res.bronze ? [res.bronze] : null) : "–"}</div>
     <div class="detail"><b>Gruppene slik de tippet dem</b> <span class="note">(scroll sidelengs →)</span>
       <div class="groups-scroll">${GROUPS.map((g) => `
         <div class="mini-group"><div class="gh">Gruppe ${g}</div>
-          ${pred.groups[g].map((t, i) => `<div class="mini-row">
-            <span class="mini-pos${i < 2 ? " q" : i === 2 ? " t" : ""}">${i + 1}</span>
-            ${flag(t)} <span class="mini-name">${esc(TEAMS[t].n)}</span></div>`).join("")}
+          ${pred.groups[g].map((t, i) => groupRow(g, t, i)).join("")}
         </div>`).join("")}
       </div>
-      <b>Treere videre:</b><div>${list(pred.thirds || []) || "–"}</div></div>
+      <b>Treere videre:</b><div>${listVs(pred.thirds || [], res.thirds) || "–"}</div></div>
     <div class="detail">${AWARDS.map((a) =>
     `<div>${a.icon} <b>${a.label}:</b> ${esc((pred.awards && pred.awards[a.key] || "").trim()) || "–"}</div>`).join("")}</div>`;
+}
+
+/* poengnedbryting per kategori i resultatlisten */
+function scoreBreakdown(det, total) {
+  const lines = [
+    ["Gruppespill", `${det.gruppe.hits} riktige plasseringer`, det.gruppe.pts],
+    ["Treere videre", `${det.tredje.hits}/8 riktige`, det.tredje.pts],
+    ["Til 8-delsfinale", `${det.r16.hits}/16 lag`, det.r16.pts],
+    ["Til kvartfinale", `${det.qf.hits}/8 lag`, det.qf.pts],
+    ["Til semifinale", `${det.sf.hits}/4 lag`, det.sf.pts],
+    ["Til finalen", `${det.fin.hits}/2 lag`, det.fin.pts],
+    ["Verdensmester", det.win.hits ? "✓ riktig" : "–", det.win.pts],
+    ["Bronsefinale", det.bronze.hits ? "✓ riktig" : "–", det.bronze.pts],
+    ["Priser", `${det.priser.hits}/4 riktige`, det.priser.pts],
+  ];
+  return `<div class="detail score-table">${lines.map(([l, s, p]) =>
+    `<div class="score-line"><span>${l}</span><span class="score-sub">${s}</span><b>${p} p</b></div>`).join("")}
+    <div class="score-line total"><span>Totalt</span><span class="score-sub"></span><b>${total} p</b></div></div>`;
 }
 
 /* ---- admin ---- */
