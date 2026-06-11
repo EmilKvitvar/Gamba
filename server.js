@@ -126,7 +126,7 @@ function loadDb() {
   db = {
     meta: {
       adminCode,
-      deadline: "2026-06-11T18:00:00.000Z", // 20:00 norsk tid
+      deadline: "2026-06-11T07:00:00.000Z", // 09:00 norsk tid
       phase: "auto", // auto | predict | live
       results: { groups: null, thirds: [], stages: { r16: [], qf: [], sf: [], fin: [], win: [] }, bronze: null, awards: {} },
     },
