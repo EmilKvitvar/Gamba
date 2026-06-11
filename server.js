@@ -280,10 +280,12 @@ function getRole(req) {
   const p = db.players.find((x) => x.code === code);
   return p ? { role: "player", code, name: p.name } : null;
 }
+const lastSeen = {}; // kode -> tidspunkt for siste aktivitet (kun i minne, nullstilles ved omstart)
 function requireAuth(req, res, next) {
   const s = getRole(req);
   if (!s) return res.status(401).json({ error: "Ugyldig kode." });
   req.session = s;
+  if (s.role === "player") lastSeen[s.code] = Date.now();
   next();
 }
 function requireAdmin(req, res, next) {
@@ -398,9 +400,23 @@ app.post("/api/admin/import", requireAuth, requireAdmin, (req, res) => {
   saveDb();
   res.json({ ok: true, imported: imported.players.length });
 });
+/* Lite «hjerteslag» fra klienten så admin kan se hvem som er inne */
+app.post("/api/ping", requireAuth, (req, res) => res.json({ ok: true }));
+
 app.get("/api/admin/players", requireAuth, requireAdmin, (req, res) => {
+  const now = Date.now();
   res.json({
-    players: db.players.map((p) => ({ ...p, submitted: !!(db.preds[p.code] && db.preds[p.code].submittedAt) })),
+    players: db.players.map((p) => {
+      const pred = db.preds[p.code];
+      const seen = lastSeen[p.code] || null;
+      return {
+        ...p,
+        submitted: !!(pred && pred.submittedAt),
+        online: !!seen && now - seen < 60000, // aktiv siste minutt
+        lastSeen: seen,
+        updatedAt: (pred && pred.updatedAt) || null,
+      };
+    }),
   });
 });
 app.post("/api/admin/players", requireAuth, requireAdmin, (req, res) => {

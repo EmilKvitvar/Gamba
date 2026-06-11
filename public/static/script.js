@@ -517,10 +517,10 @@ function pickSummary(pred) {
     <div class="detail"><b>Gruppevinnere:</b><div>${GROUPS.map((g) =>
     `<span class="chip">${g}: ${flag(pred.groups[g][0])} ${esc(TEAMS[pred.groups[g][0]].n)}</span>`).join("")}</div>
       <b>Andreplasser:</b><div>${GROUPS.map((g) =>
-    `<span class="chip">${g}: ${flag(pred.groups[g][1])} ${esc(TEAMS[pred.groups[g][1]].n)}</span>`).join("")}</div>
+      `<span class="chip">${g}: ${flag(pred.groups[g][1])} ${esc(TEAMS[pred.groups[g][1]].n)}</span>`).join("")}</div>
       <b>Treere videre:</b><div>${list(pred.thirds || []) || "–"}</div></div>
     <div class="detail">${AWARDS.map((a) =>
-      `<div>${a.icon} <b>${a.label}:</b> ${esc((pred.awards && pred.awards[a.key] || "").trim()) || "–"}</div>`).join("")}</div>`;
+        `<div>${a.icon} <b>${a.label}:</b> ${esc((pred.awards && pred.awards[a.key] || "").trim()) || "–"}</div>`).join("")}</div>`;
 }
 
 /* ---- admin ---- */
@@ -543,7 +543,12 @@ function adminPlayers(a) {
   if (a.players) {
     list = a.players.length
       ? a.players.map((p) => `<div class="teamrow">
-          <span class="tname">${esc(p.name)}</span>
+          <span class="tname">${esc(p.name)}${p.online
+          ? ' <span class="badge live">🟢 inne nå</span>'
+          : p.lastSeen
+            ? ` <span class="badge dim">sist inne ${timeAgo(p.lastSeen)}</span>`
+            : ""
+        }</span>
           ${p.submitted ? '<span class="badge ok">levert</span>' : '<span class="badge warn">ikke levert</span>'}
           <span class="codebox">${p.code}</span>
           <button class="arrow danger" data-act="del-player" data-code="${p.code}" aria-label="Fjern">✕</button>
@@ -658,6 +663,25 @@ function adminSettings(a) {
 }
 
 /* ---------------- Handlinger ---------------- */
+/* «Hjerteslag» så admin kan se hvem som er inne nå */
+let pingTimer = null;
+function startPing() {
+  stopPing();
+  pingTimer = setInterval(() => {
+    if (state.code && document.visibilityState === "visible") api("/ping", "POST", {}).catch(() => { });
+  }, 25000);
+}
+function stopPing() {
+  if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+}
+const timeAgo = (ts) => {
+  const m = Math.round((Date.now() - ts) / 60000);
+  if (m < 1) return "nå nettopp";
+  if (m < 60) return m + " min siden";
+  const h = Math.floor(m / 60);
+  return h < 24 ? h + " t siden" : Math.floor(h / 24) + " d siden";
+};
+
 async function doLogin(codeRaw) {
   const code = (codeRaw || "").toUpperCase().trim();
   if (!code) return;
@@ -668,6 +692,7 @@ async function doLogin(codeRaw) {
     localStorage.setItem("vm-code", code);
     state.role = r.role; state.name = r.name;
     state.meta = { deadline: r.deadline, phase: r.phase, locked: r.locked };
+    startPing();
     if (r.role === "admin") { state.view = "admin"; loadAdmin(); }
     else if (r.locked) { state.view = "ranking"; loadRanking(); }
     else {
@@ -750,6 +775,7 @@ document.addEventListener("click", async (e) => {
 
   if (act === "login") return doLogin($("#login-code").value);
   if (act === "logout") {
+    stopPing();
     localStorage.removeItem("vm-code");
     Object.assign(state, { code: "", role: null, name: "", pred: null, view: "login", msg: null, ranking: null });
     return render();
@@ -925,3 +951,16 @@ document.addEventListener("keydown", (e) => {
   } catch { /* server nede – vis login med feil ved forsøk */ }
   render();
 })();
+
+/* Auto-oppdater spillerlisten i adminpanelet hvert 20. sekund,
+   men aldri mens admin holder på å skrive inn et navn. */
+setInterval(async () => {
+  if (state.role !== "admin" || state.view !== "admin" || state.admin.tab !== "spillere") return;
+  const inp = document.querySelector("#new-player");
+  if (inp && (inp.value || document.activeElement === inp)) return;
+  try {
+    const pl = await api("/admin/players");
+    state.admin.players = pl.players;
+    render();
+  } catch { /* stille – prøver igjen om 20 sek */ }
+}, 20000);

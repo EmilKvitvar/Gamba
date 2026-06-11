@@ -800,3 +800,6 @@ select.input {
     font-size: 22px;
   }
 }
+/* tilstedeværelse i adminpanelet */
+.badge.live { background: var(--green-soft); color: var(--green-dk); }
+.badge.dim { background: #edefea; color: var(--muted); font-weight: 600; }
