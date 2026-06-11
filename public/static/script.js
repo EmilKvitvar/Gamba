@@ -514,13 +514,17 @@ function pickSummary(pred) {
     <div class="detail"><b>Finale:</b> ${bk.stage.fin.length ? list(bk.stage.fin) : "–"}<br>
       <b>Semifinalister:</b> ${list(bk.stage.sf) || "–"}<br>
       <b>Bronsevinner:</b> ${bk.stage.bronze.length ? list(bk.stage.bronze) : "–"}</div>
-    <div class="detail"><b>Gruppevinnere:</b><div>${GROUPS.map((g) =>
-    `<span class="chip">${g}: ${flag(pred.groups[g][0])} ${esc(TEAMS[pred.groups[g][0]].n)}</span>`).join("")}</div>
-      <b>Andreplasser:</b><div>${GROUPS.map((g) =>
-      `<span class="chip">${g}: ${flag(pred.groups[g][1])} ${esc(TEAMS[pred.groups[g][1]].n)}</span>`).join("")}</div>
+    <div class="detail"><b>Gruppene slik de tippet dem</b> <span class="note">(scroll sidelengs →)</span>
+      <div class="groups-scroll">${GROUPS.map((g) => `
+        <div class="mini-group"><div class="gh">Gruppe ${g}</div>
+          ${pred.groups[g].map((t, i) => `<div class="mini-row">
+            <span class="mini-pos${i < 2 ? " q" : i === 2 ? " t" : ""}">${i + 1}</span>
+            ${flag(t)} <span class="mini-name">${esc(TEAMS[t].n)}</span></div>`).join("")}
+        </div>`).join("")}
+      </div>
       <b>Treere videre:</b><div>${list(pred.thirds || []) || "–"}</div></div>
     <div class="detail">${AWARDS.map((a) =>
-        `<div>${a.icon} <b>${a.label}:</b> ${esc((pred.awards && pred.awards[a.key] || "").trim()) || "–"}</div>`).join("")}</div>`;
+    `<div>${a.icon} <b>${a.label}:</b> ${esc((pred.awards && pred.awards[a.key] || "").trim()) || "–"}</div>`).join("")}</div>`;
 }
 
 /* ---- admin ---- */
