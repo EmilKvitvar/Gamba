@@ -255,7 +255,9 @@ function banner(title, sub, backAct) {
       <h1 class="title">${title}</h1></div>
       <div class="row">
         ${backAct ? `<button class="btn ghost onbanner" data-act="${backAct}">←</button>` : ""}
-        <button class="btn ghost onbanner" data-act="logout">Logg ut</button>
+        ${state.role
+      ? '<button class="btn ghost onbanner" data-act="logout">Logg ut</button>'
+      : '<button class="btn ghost onbanner" data-act="nav-login">Logg inn</button>'}
       </div>
     </div>
     ${sub ? `<div class="sub">${sub}</div>` : ""}
@@ -504,7 +506,7 @@ function viewRanking() {
           ${row.submitted ? "" : '<span class="badge warn">ikke levert</span>'}
           <span class="rpts">${row.total} p</span></div>${detail}`;
       }).join("") + `</div>`;
-  return banner("Resultatliste", "Poengene oppdateres når resultater legges inn.", state.role === "admin" ? "nav-admin" : "nav-predict") + body;
+  return banner("Resultatliste", "Poengene oppdateres når resultater legges inn.", state.role === "admin" ? "nav-admin" : state.role ? "nav-predict" : null) + body;
 }
 
 function pickSummary(pred, results, det) {
@@ -572,44 +574,45 @@ function pickSummary(pred, results, det) {
     <div class="detail ko-box${big ? " final-box" : ""}">${chips || "–"}</div>`;
   return `
     <div class="detail">
-      ${secHead("Gruppene slik de tippet dem", d ? d.gruppe.pts : 0, 96, anyGroupFact && d)}
+      ${secHead("Gruppene slik de tippet dem", d ? d.gruppe.pts : 0, 96, !!d)}
       <span class="note">(scroll sidelengs →)</span>
       <div class="groups-scroll">${GROUPS.map((g) => `
         <div class="mini-group"><div class="gh"><span>Gruppe ${g}</span>${groupPts(g)}</div>
           ${pred.groups[g].map((t, i) => groupRow(g, t, i)).join("")}
         </div>`).join("")}
       </div>
-      ${secHead("Treere videre", d ? d.tredje.pts : 0, 8, Array.isArray(res.thirds) && res.thirds.length > 0 && d)}
+      ${secHead("Treere videre", d ? d.tredje.pts : 0, 8, !!d)}
       <div>${listVs(pred.thirds || [], res.thirds) || "–"}</div>
     </div>
     <div class="ko-title">Knockout-stage</div>
-    ${koRound("Åttedelsfinalen", listVs(bk.stage.r16, stages.r16), (stages.r16 || []).length > 0, d ? d.r16.pts : 0, 32)}
-    ${koRound("Kvartfinalen", listVs(bk.stage.qf, stages.qf), (stages.qf || []).length > 0, d ? d.qf.pts : 0, 32)}
-    ${koRound("Semifinalen", listVs(bk.stage.sf, stages.sf), (stages.sf || []).length > 0, d ? d.sf.pts : 0, 24)}
-    ${koRound("Finalen", listVs(bk.stage.fin, stages.fin), (stages.fin || []).length > 0, d ? d.fin.pts : 0, 16, true)}
+    ${koRound("Åttedelsfinalen", listVs(bk.stage.r16, stages.r16), !!d, d ? d.r16.pts : 0, 32)}
+    ${koRound("Kvartfinalen", listVs(bk.stage.qf, stages.qf), !!d, d ? d.qf.pts : 0, 32)}
+    ${koRound("Semifinalen", listVs(bk.stage.sf, stages.sf), !!d, d ? d.sf.pts : 0, 24)}
+    ${koRound("Finalen", listVs(bk.stage.fin, stages.fin), !!d, d ? d.fin.pts : 0, 16, true)}
     ${champ ? `<div class="trophy-line">🏆 Tippet verdensmester: ${flag(champ, true)} ${esc(TEAMS[champ].n)}
-      ${(stages.win || []).length && d ? `<span class="sec-pts" style="margin-left:auto">${d.win.pts}/10 p</span>` : ""}</div>` : ""}
-    ${koRound("Bronsefinalen", bk.stage.bronze.length ? listVs(bk.stage.bronze, res.bronze ? [res.bronze] : null) : "", !!res.bronze, d ? d.bronze.pts : 0, 4)}
-    <div class="round-head"><span>Premier</span>${anyAwardFact && d ? `<span class="sec-pts">${d.priser.pts}/20 p</span>` : ""}</div>
+      ${d ? `<span class="sec-pts" style="margin-left:auto">${d.win.pts}/10 p</span>` : ""}</div>` : ""}
+    ${koRound("Bronsefinalen", bk.stage.bronze.length ? listVs(bk.stage.bronze, res.bronze ? [res.bronze] : null) : "", !!d, d ? d.bronze.pts : 0, 4)}
+    <div class="round-head"><span>Premier</span>${d ? `<span class="sec-pts">${d.priser.pts}/20 p</span>` : ""}</div>
     <div class="detail">${AWARDS.map(awardLine).join("")}</div>`;
 }
 
-/* poengnedbryting per kategori i resultatlisten */
+/* poengnedbryting per kategori i resultatlisten (sammenleggbar) */
 function scoreBreakdown(det, total) {
   const lines = [
-    ["Gruppespill", `${det.gruppe.hits} riktige plasseringer`, det.gruppe.pts],
-    ["Treere videre", `${det.tredje.hits}/8 riktige`, det.tredje.pts],
-    ["Til 8-delsfinale", `${det.r16.hits}/16 lag`, det.r16.pts],
-    ["Til kvartfinale", `${det.qf.hits}/8 lag`, det.qf.pts],
-    ["Til semifinale", `${det.sf.hits}/4 lag`, det.sf.pts],
-    ["Til finalen", `${det.fin.hits}/2 lag`, det.fin.pts],
-    ["Verdensmester", det.win.hits ? "✓ riktig" : "–", det.win.pts],
-    ["Bronsefinale", det.bronze.hits ? "✓ riktig" : "–", det.bronze.pts],
-    ["Priser", `${det.priser.hits}/4 riktige`, det.priser.pts],
+    ["Gruppespill", `${det.gruppe.hits} på riktig plass · ${det.gruppe.top2 || 0} videre på feil plass (1p)`, det.gruppe.pts, 96],
+    ["Treere videre", `${det.tredje.hits}/8 riktige`, det.tredje.pts, 8],
+    ["Til 8-delsfinale", `${det.r16.hits}/16 lag`, det.r16.pts, 32],
+    ["Til kvartfinale", `${det.qf.hits}/8 lag`, det.qf.pts, 32],
+    ["Til semifinale", `${det.sf.hits}/4 lag`, det.sf.pts, 24],
+    ["Til finalen", `${det.fin.hits}/2 lag`, det.fin.pts, 16],
+    ["Verdensmester", det.win.hits ? "✓ riktig" : "–", det.win.pts, 10],
+    ["Bronsefinale", det.bronze.hits ? "✓ riktig" : "–", det.bronze.pts, 4],
+    ["Priser", `${det.priser.hits}/4 riktige`, det.priser.pts, 20],
   ];
-  return `<div class="detail score-table">${lines.map(([l, s, p]) =>
-    `<div class="score-line"><span>${l}</span><span class="score-sub">${s}</span><b>${p} p</b></div>`).join("")}
-    <div class="score-line total"><span>Totalt</span><span class="score-sub"></span><b>${total} p</b></div></div>`;
+  return `<details class="score-fold"><summary>📊 Poengoversikt · ${total} p <span class="note">(trykk for å vise/skjule)</span></summary>
+    <div class="detail score-table">${lines.map(([l, s, p, m]) =>
+    `<div class="score-line"><span>${l}</span><span class="score-sub">${s}</span><b>${p}/${m} p</b></div>`).join("")}
+    <div class="score-line total"><span>Totalt</span><span class="score-sub"></span><b>${total}/242 p</b></div></div></details>`;
 }
 
 /* ---- admin ---- */
@@ -878,6 +881,7 @@ document.addEventListener("click", async (e) => {
     return render();
   }
   if (act === "nav-ranking") { state.view = "ranking"; state.openRow = null; loadRanking(); return; }
+  if (act === "nav-login") { state.view = "login"; state.msg = null; return render(); }
   if (act === "nav-predict") { state.view = "predict"; return render(); }
   if (act === "nav-admin") { state.view = "admin"; return render(); }
   if (act === "step") { state.step = +el.dataset.i; state.msg = null; return render(); }
@@ -1057,6 +1061,7 @@ document.addEventListener("keydown", (e) => {
   try {
     state.meta = await api("/meta");
     if (state.code) return doLogin(state.code);
+    if (state.meta && state.meta.locked) { state.view = "ranking"; loadRanking(); return; }
   } catch { /* server nede – vis login med feil ved forsøk */ }
   render();
 })();

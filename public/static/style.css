@@ -895,3 +895,16 @@ select.input {
 .final-box { border: 2px solid var(--gold); background: #fffdf6; }
 .final-box .chip { font-size: 15px; padding: 6px 14px; font-weight: 800; }
 .final-box .chip .flag { width: 24px; height: 17px; }
+
+/* sammenleggbar poengoversikt */
+.score-fold { margin: 6px 0 10px; }
+.score-fold summary {
+  cursor: pointer; font-weight: 800; font-size: 13.5px;
+  padding: 11px 12px; background: #f7f9f5; border: 1px solid var(--line);
+  border-radius: 11px; list-style: none; user-select: none;
+}
+.score-fold summary::-webkit-details-marker { display: none; }
+.score-fold summary::after { content: " ▾"; color: var(--muted); }
+.score-fold[open] summary { border-radius: 11px 11px 0 0; border-bottom: none; }
+.score-fold[open] summary::after { content: " ▴"; }
+.score-fold .score-table { margin: 0; border: 1px solid var(--line); border-top: none; border-radius: 0 0 11px 11px; }

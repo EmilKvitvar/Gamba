@@ -226,7 +226,7 @@ function scorePred(pred, results) {
   const br = { gruppe: 0, tredje: 0, slutt: 0, priser: 0 };
   // detaljert nedbryting: poeng + antall riktige per kategori
   const det = {
-    gruppe: { pts: 0, hits: 0 },   // hits = riktige eksakte plasseringer
+    gruppe: { pts: 0, hits: 0, top2: 0 }, // hits = riktige plasseringer, top2 = videre på feil plass (1p)
     tredje: { pts: 0, hits: 0 },
     r16: { pts: 0, hits: 0 },
     qf: { pts: 0, hits: 0 },
@@ -244,7 +244,7 @@ function scorePred(pred, results) {
       if (!act || !p) return;
       p.forEach((t, i) => {
         if (act[i] === t) { det.gruppe.pts += PTS.exactPos; det.gruppe.hits += 1; }
-        else if (i < 2 && act.slice(0, 2).includes(t)) det.gruppe.pts += PTS.top2;
+        else if (i < 2 && act.slice(0, 2).includes(t)) { det.gruppe.pts += PTS.top2; det.gruppe.top2 += 1; }
       });
     });
   }
@@ -375,9 +375,13 @@ app.put("/api/prediction", requireAuth, (req, res) => {
   res.json({ ok: true, pred: db.preds[req.session.code] });
 });
 
-app.get("/api/ranking", requireAuth, (req, res) => {
+app.get("/api/ranking", (req, res) => {
+  const s = getRole(req);
   const locked = isLocked();
-  const showPicks = locked || req.session.role === "admin";
+  // Etter fristen er resultatlisten offentlig – før fristen kreves innlogging
+  if (!s && !locked) return res.status(401).json({ error: "Ugyldig kode." });
+  if (s && s.role === "player") lastSeen[s.code] = Date.now();
+  const showPicks = locked || (s && s.role === "admin");
   const playerCount = db.players.length;
   const pot = playerCount * 100;
   const payouts = {
