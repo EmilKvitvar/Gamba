@@ -516,6 +516,8 @@ function pickSummary(pred) {
       <b>Bronsevinner:</b> ${bk.stage.bronze.length ? list(bk.stage.bronze) : "–"}</div>
     <div class="detail"><b>Gruppevinnere:</b><div>${GROUPS.map((g) =>
     `<span class="chip">${g}: ${flag(pred.groups[g][0])} ${esc(TEAMS[pred.groups[g][0]].n)}</span>`).join("")}</div>
+      <b>Andreplasser:</b><div>${GROUPS.map((g) =>
+    `<span class="chip">${g}: ${flag(pred.groups[g][1])} ${esc(TEAMS[pred.groups[g][1]].n)}</span>`).join("")}</div>
       <b>Treere videre:</b><div>${list(pred.thirds || []) || "–"}</div></div>
     <div class="detail">${AWARDS.map((a) =>
       `<div>${a.icon} <b>${a.label}:</b> ${esc((pred.awards && pred.awards[a.key] || "").trim()) || "–"}</div>`).join("")}</div>`;

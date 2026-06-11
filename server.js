@@ -75,6 +75,14 @@ function writeJsonFile(filePath, data) {
   fs.writeFileSync(tempPath, JSON.stringify(data, null, 2));
   fs.renameSync(tempPath, filePath);
 }
+function applyEnvAdminCode(envAdminCode) {
+  if (!envAdminCode || !db || !db.meta) return;
+  if (db.meta.adminCode !== envAdminCode) {
+    db.meta.adminCode = envAdminCode;
+    saveDb();
+    console.log("Admin-kode oppdatert fra miljøvariabel: " + envAdminCode);
+  }
+}
 function loadDb() {
   ensureDataDir();
   const envAdminCode = (process.env.ADMIN_CODE || "").toUpperCase().trim();
@@ -87,11 +95,7 @@ function loadDb() {
       else throw err;
     }
     if (!db.meta) db.meta = {};
-    if (envAdminCode && db.meta.adminCode !== envAdminCode) {
-      db.meta.adminCode = envAdminCode;
-      saveDb();
-      console.log("Admin-kode oppdatert fra miljøvariabel: " + envAdminCode);
-    }
+    applyEnvAdminCode(envAdminCode);
     return;
   }
   if (fs.existsSync(BACKUP_FILE)) {
@@ -99,6 +103,7 @@ function loadDb() {
       db = JSON.parse(fs.readFileSync(BACKUP_FILE, "utf8"));
       writeJsonFile(DB_FILE, db);
       console.log("Gjenopprettet database fra backup.");
+      applyEnvAdminCode(envAdminCode);
       return;
     } catch (err) {
       console.warn("Kunne ikke gjenopprette fra backup.", err.message);
@@ -111,6 +116,7 @@ function loadDb() {
       writeJsonFile(BACKUP_FILE, legacy);
       db = legacy;
       console.log("Migrerte eksisterende lokal database til den nye lagringsstien.");
+      applyEnvAdminCode(envAdminCode);
       return;
     } catch (err) {
       console.warn("Kunne ikke migrere gammel database.", err.message);
