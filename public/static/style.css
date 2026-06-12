@@ -908,3 +908,110 @@ select.input {
 .score-fold[open] summary { border-radius: 11px 11px 0 0; border-bottom: none; }
 .score-fold[open] summary::after { content: " ▴"; }
 .score-fold .score-table { margin: 0; border: 1px solid var(--line); border-top: none; border-radius: 0 0 11px 11px; }
+
+/* tydeligere fargekoder i mini-gruppene (overstyrer fade-versjonen) */
+.mini-row.hit2 { background: rgba(21, 122, 74, 0.15); }
+.mini-row.hit1 { background: rgba(212, 168, 38, 0.22); }
+.mini-row.hit0 { background: rgba(190, 59, 49, 0.11); }
+
+/* ============================================================
+   TEMA: VM 26 — offisiell digital-palett
+   Maroon→laks-gradient, elektrisk blå, mint, varm offwhite.
+   Lagt sist i filen så det overstyrer alt over.
+   ============================================================ */
+:root {
+  --bg: #F5F3F0;
+  --card: #ffffff;
+  --ink: #1E1612;
+  --muted: #8A7A72;
+  --line: #EAE2DC;
+  /* primær = elektrisk blå (gamle --green-variabler gjenbrukes som primærfarge) */
+  --green: #3D4FE0;
+  --green-dk: #2A36B8;
+  --green-soft: #E6E9FC;
+  --gold: #C4892B;
+  --gold-soft: #FCF0D8;
+  --red: #B3361E;
+  --maroon-dk: #491C12;
+  --maroon: #7A2D1B;
+  --salmon: #EC9C7E;
+  --mint: #8FF5D4;
+  --mint-soft: #DDF8EC;
+  --mint-ink: #0E7A56;
+}
+
+/* display-typografi */
+h1.title, .ko-title, .round-head > span:first-child, .champ-box .who {
+  font-family: 'Archivo Black', 'Arial Black', sans-serif;
+  font-weight: 400;
+}
+h1.title { text-transform: uppercase; letter-spacing: 0; }
+.ko-title { text-transform: uppercase; }
+
+/* banner: maroon→laks med blå/mint geometriske blokker */
+.banner {
+  background: linear-gradient(170deg, var(--maroon-dk) 0%, var(--maroon) 36%, #C4593B 70%, var(--salmon) 105%);
+  position: relative;
+  overflow: hidden;
+}
+.banner::before {
+  content: ""; position: absolute; right: -46px; bottom: -90px;
+  width: 210px; height: 210px; background: var(--green);
+  transform: rotate(18deg); border-radius: 26px; z-index: 0;
+}
+.banner::after {
+  content: ""; position: absolute; right: -86px; bottom: -150px;
+  width: 210px; height: 210px; background: var(--mint);
+  transform: rotate(18deg); border-radius: 26px; z-index: 0;
+}
+.banner > * { position: relative; z-index: 2; }
+.banner .eyebrow { color: #F6CBB6; }
+.banner .sub { color: #FBE3D6; }
+
+/* steg-indikator */
+.step.on { background: var(--ink); border-color: var(--ink); }
+.step.done { background: var(--mint-soft); color: var(--mint-ink); border-color: var(--mint-soft); }
+
+/* braketten: mørke broadcast-kamphoder + trigram-koder */
+.bmatch .mhead { background: var(--ink); color: #CBBFB7; padding: 6px 10px; }
+.tla {
+  font-family: 'Archivo Black', 'Arial Black', sans-serif;
+  font-size: 10px; color: #B3A79F; width: 32px; flex: none; letter-spacing: 0.02em;
+}
+.final-card { border-color: var(--green); }
+.final-card .mhead { background: var(--green); color: #fff; }
+.bronze-card { border-color: var(--gold); }
+
+/* «videre»/suksess = mint */
+.bteam.win { background: var(--mint-soft); }
+.bteam.win .tname { color: var(--mint-ink); }
+.tick { color: var(--mint-ink) !important; }
+.chip.hit { border-color: #7ED9B8; background: var(--mint-soft); color: var(--mint-ink); }
+.badge.ok { background: var(--mint-soft); color: var(--mint-ink); }
+.badge.live { background: var(--mint-soft); color: var(--mint-ink); }
+
+/* runde-overskrifter med blå→mint-streker */
+.round-head { text-transform: uppercase; gap: 10px; }
+.round-head::before, .round-head::after {
+  content: ""; flex: 1; height: 3px; border-radius: 2px;
+  background: linear-gradient(90deg, var(--green), var(--mint));
+}
+
+/* poengfargene (grønn/gul/rød beholdes, men varmet til paletten) */
+.mini-row.hit2 { background: #DDF3E4; }
+.mini-row.hit1 { background: #FCF0D8; }
+.mini-row.hit0 { background: #FBE7E0; }
+.mini-row.hit2 .mini-pts { color: #0B6B33; }
+.mini-row.hit1 .mini-pts { color: #9A6B00; }
+.mini-row.hit0 .mini-pts { color: var(--red); }
+.chip.miss { border-color: #EFC0B3; background: #FBE7E0; color: #9C4A33; }
+
+/* gull beholdes til trofé/podium (offisielt trofé-gull) */
+.trophy-line { background: linear-gradient(135deg, #C4892B, #E0B05A); }
+.champ-box { background: linear-gradient(135deg, #C4892B, #E0B05A); }
+
+/* småjusteringer */
+.bottombar { background: rgba(255, 255, 255, 0.97); }
+.score-line.total { border-top-color: var(--ink); }
+.score-fold summary { background: #F7F4F1; }
+.detail { background: #F8F5F2; }

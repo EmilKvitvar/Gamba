@@ -374,7 +374,7 @@ function bSides(m, bk) {
   const side = (t) =>
     t
       ? `<div class="bteam${w === t ? " win" : ""}" data-act="pick" data-m="${m}" data-t="${t}">
-          ${teamHtml(t)}${w === t ? '<span class="tick">✓</span>' : ""}</div>`
+          ${flag(t)}<span class="tla">${t.toUpperCase()}</span><span class="tname">${esc(TEAMS[t].n)}</span>${w === t ? '<span class="tick">✓</span>' : ""}</div>`
       : `<div class="bteam empty">venter…</div>`;
   return side(a) + side(b);
 }
@@ -527,19 +527,15 @@ function pickSummary(pred, results, det) {
       return `<span class="chip${cls}">${flag(t)} ${esc(TEAMS[t].n)}</span>`;
     }).join("");
   };
-  /* gruppelinje: grønn 2p / gul 1p / rød 0p på topp 2-radene.
-     3.-plassraden farges bare hvis laget var valgt som treer (grønn/rød). */
+  /* gruppelinje: grønn = riktig plass (2p), gul = riktig lag videre men feil
+     plass (1p), rød = feil (0p). Farges kun når gruppen er aktivert i admin. */
   const groupRow = (g, t, i) => {
     const act = res.groups && res.groups[g];
     let cls = "", pts = "";
     if (act) {
       const p = act[i] === t ? 2 : i < 2 && act.slice(0, 2).includes(t) ? 1 : 0;
-      if (p === 2) { cls = " hit2"; pts = `<span class="mini-pts">2p</span>`; }
-      else if (p === 1) { cls = " hit1"; pts = `<span class="mini-pts">1p</span>`; }
-      else if (i < 2) { cls = " hit0"; pts = `<span class="mini-pts">0p</span>`; }
-      else if (i === 2 && (pred.thirds || []).includes(t) && Array.isArray(res.thirds) && res.thirds.length) {
-        cls = res.thirds.includes(t) ? " hitT" : " hit0";
-      }
+      cls = p === 2 ? " hit2" : p === 1 ? " hit1" : " hit0";
+      pts = `<span class="mini-pts">${p}p</span>`;
     }
     return `<div class="mini-row${cls}">
       <span class="mini-pos${i < 2 ? " q" : i === 2 ? " t" : ""}">${i + 1}</span>
