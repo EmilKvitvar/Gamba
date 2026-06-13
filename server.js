@@ -583,13 +583,32 @@ function normalizeFixtures(matches) {
     }))
     .sort((a, b) => new Date(a.utcDate) - new Date(b.utcDate));
 }
-/* Hvilken kamp skal vises først: live → neste kommende → siste ferdigspilte */
+/* Hvilken kamp skal vises først:
+   1) en kamp som pågår, 2) en kamp der avspark er passert men ikke ferdig
+   (football-data henger ofte etter med live-status), 3) en helt nylig ferdigspilt
+   (vis sluttresultatet en stund), 4) neste kommende, 5) siste ferdigspilte. */
 function featuredIndex(list) {
+  const now = Date.now();
+  const t = (m) => new Date(m.utcDate).getTime();
+  const over = ["FINISHED", "POSTPONED", "SUSPENDED", "CANCELLED"];
+
   let i = list.findIndex((m) => m.status === "IN_PLAY" || m.status === "PAUSED");
   if (i >= 0) return i;
-  const now = Date.now();
-  i = list.findIndex((m) => (m.status === "SCHEDULED" || m.status === "TIMED") && new Date(m.utcDate).getTime() >= now);
+
+  // avspark passert, ikke ferdig, innen 3,5 t → antagelig i gang akkurat nå
+  i = list.findIndex((m) => !over.includes(m.status) && t(m) <= now && now - t(m) < 3.5 * 3600000);
   if (i >= 0) return i;
+
+  // nylig ferdig (avspark innen siste 2,5 t) → la sluttresultatet henge litt
+  for (let j = list.length - 1; j >= 0; j--) {
+    if (list[j].status === "FINISHED" && now - t(list[j]) < 2.5 * 3600000) return j;
+  }
+
+  // neste kommende
+  i = list.findIndex((m) => (m.status === "SCHEDULED" || m.status === "TIMED") && t(m) >= now);
+  if (i >= 0) return i;
+
+  // ellers siste ferdigspilte
   for (let j = list.length - 1; j >= 0; j--) if (list[j].status === "FINISHED") return j;
   return 0;
 }

@@ -133,7 +133,7 @@ const state = {
   pred: null, step: 0,
   msg: null, busy: false,
   ranking: null, openRow: null,
-  fixtures: null, fxIndex: null, fxDetail: {},   // kampwidget: data, valgt kamp, detaljer per kamp-id
+  fixtures: null, fxIndex: null, fxDetail: {}, fxManual: false,   // kampwidget: data, valgt kamp, detaljer, om bruker selv har bladd
   admin: { tab: "spillere", players: null, results: null, draftDeadline: null, draftPhase: null, draftNotice: null },
 };
 
@@ -509,8 +509,8 @@ function fxStageLabel(m) {
   return map[m.stage] || "Sluttspill";
 }
 function fxBadge(m, minute) {
-  if (m.status === "IN_PLAY") return `<span class="fx-badge live">● ${minute != null ? minute + "'" : "Direkte"}</span>`;
-  if (m.status === "PAUSED") return `<span class="fx-badge live">Pause</span>`;
+  if (m.status === "IN_PLAY") return `<span class="fx-badge live">● LIVE${minute != null ? " " + minute + "'" : ""}</span>`;
+  if (m.status === "PAUSED") return `<span class="fx-badge live">● PAUSE</span>`;
   if (m.status === "FINISHED") return `<span class="fx-badge done">Slutt</span>`;
   if (["POSTPONED", "SUSPENDED", "CANCELLED"].includes(m.status)) return `<span class="fx-badge">Utsatt</span>`;
   return `<span class="fx-badge next">${esc(fxWhen(m.utcDate))}</span>`;
@@ -921,7 +921,9 @@ async function savePred(submit) {
 }
 
 async function loadRanking() {
-  state.ranking = null; render();
+  state.ranking = null;
+  state.fxIndex = null; state.fxManual = false; // start alltid på live/featured-kampen
+  render();
   try { state.ranking = await api("/ranking"); }
   catch (e) { state.msg = { type: "err", text: e.message }; }
   await loadFixtures();
@@ -929,12 +931,13 @@ async function loadRanking() {
   ensureMatchDetail(currentFixture());
 }
 
-/* Henter kampliste til widgeten. Feiler stille – widgeten skjuler seg da bare. */
+/* Henter kampliste til widgeten. Feiler stille – widgeten skjuler seg da bare.
+   Så lenge brukeren ikke selv har bladd, følger widgeten «featured» (live-kampen). */
 async function loadFixtures() {
   try {
     const fx = await api("/fixtures");
     state.fixtures = fx;
-    if (state.fxIndex == null && fx.ok && fx.matches.length) {
+    if (fx.ok && fx.matches.length && !state.fxManual) {
       state.fxIndex = (fx.featured != null) ? fx.featured : 0;
     }
   } catch { /* hold stille */ }
@@ -968,6 +971,7 @@ function stepFixture(dir) {
   if (!fx || !fx.ok || !fx.matches.length) return;
   let i = (state.fxIndex == null) ? (fx.featured != null ? fx.featured : 0) : state.fxIndex;
   state.fxIndex = Math.max(0, Math.min(fx.matches.length - 1, i + dir));
+  state.fxManual = true; // bruker bladde selv → ikke hopp tilbake til live automatisk
   render();
   ensureMatchDetail(currentFixture());
 }
