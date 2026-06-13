@@ -651,6 +651,15 @@ function pickSummary(pred, results, det) {
     });
     return `<span class="gh-pts">${s}/8p</span>`;
   };
+  /* fasiten (riktig rekkefølge) i samme rad-format, nøytral (ingen poengfarge).
+     Vises kun når gruppen er aktivert / har resultat. */
+  const factGroup = (g) => {
+    const act = res.groups && res.groups[g];
+    if (!act) return "";
+    return `<div class="mini-fasit">Fasit</div>` + act.map((t, i) => `<div class="mini-row fasit">
+      <span class="mini-pos${i < 2 ? " q" : i === 2 ? " t" : ""}">${i + 1}</span>
+      ${flag(t)} <span class="mini-name">${esc(TEAMS[t].n)}</span></div>`).join("");
+  };
   /* prislinje med ✓/✗ når fasit er satt */
   const awardLine = (a) => {
     const mine = ((pred.awards && pred.awards[a.key]) || "").trim();
@@ -675,6 +684,7 @@ function pickSummary(pred, results, det) {
       <div class="groups-scroll">${GROUPS.map((g) => `
         <div class="mini-group"><div class="gh"><span>Gruppe ${g}</span>${groupPts(g)}</div>
           ${pred.groups[g].map((t, i) => groupRow(g, t, i)).join("")}
+          ${factGroup(g)}
         </div>`).join("")}
       </div>
       ${secHead("Treere videre", d ? d.tredje.pts : 0, 8, !!d)}

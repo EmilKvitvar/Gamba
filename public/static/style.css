@@ -1223,3 +1223,11 @@ body {
 
 /* LIVE-merke: rød skrift på svak rød bunn, med pulserende prikk */
 .fx-badge.live { background: rgba(239, 90, 111, 0.18) !important; color: #ff7a8c !important; letter-spacing: 0.03em; }
+
+/* fasit (riktig grupperekkefølge) vist under spillerens tips, samme format */
+.mini-fasit {
+  margin-top: 7px; padding: 5px 2px 1px; border-top: 1px dashed var(--line);
+  font-size: 9.5px; font-weight: 800; letter-spacing: 0.1em;
+  text-transform: uppercase; color: var(--muted);
+}
+.mini-row.fasit { background: var(--surface); }
