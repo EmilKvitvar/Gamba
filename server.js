@@ -128,6 +128,7 @@ function loadDb() {
       adminCode,
       deadline: "2026-06-11T07:00:00.000Z", // 09:00 norsk tid
       phase: "auto", // auto | predict | live
+      notice: "", // kunngjøring som vises som rød boks på toppen for alle
       results: { groups: null, thirds: [], stages: { r16: [], qf: [], sf: [], fin: [], win: [] }, bronze: null, awards: {} },
     },
     players: [],
@@ -285,7 +286,7 @@ function isLocked() {
   return Date.now() > new Date(m.deadline).getTime();
 }
 function publicMeta() {
-  return { deadline: db.meta.deadline, phase: db.meta.phase, locked: isLocked() };
+  return { deadline: db.meta.deadline, phase: db.meta.phase, locked: isLocked(), notice: db.meta.notice || "" };
 }
 
 /* ---------------- Express ---------------- */
@@ -475,6 +476,14 @@ app.put("/api/admin/settings", requireAuth, requireAdmin, (req, res) => {
   res.json({ ok: true, ...publicMeta() });
 });
 
+/* Kunngjøring som vises som rød boks på toppen for alle. Tom tekst = fjern. */
+app.put("/api/admin/notice", requireAuth, requireAdmin, (req, res) => {
+  const notice = String((req.body && req.body.notice) || "").trim().slice(0, 280);
+  db.meta.notice = notice;
+  saveDb();
+  res.json({ ok: true, ...publicMeta() });
+});
+
 /* ============================================================
    Integrasjon mot football-data.org
    Gratis nøkkel: https://www.football-data.org/  →  sett FOOTBALL_DATA_TOKEN.
@@ -486,6 +495,7 @@ app.put("/api/admin/settings", requireAuth, requireAdmin, (req, res) => {
    med football-data – derfor ligger heller ikke API-nøkkelen i nettleseren.
    ============================================================ */
 const FD_BASE = "https://api.football-data.org/v4/competitions/WC";
+const FD_V4 = "https://api.football-data.org/v4";
 const FD_STAGE = {
   LAST_32: "r32", ROUND_OF_32: "r32",
   LAST_16: "r16", ROUND_OF_16: "r16",
@@ -496,6 +506,11 @@ const fdToken = () => process.env.FOOTBALL_DATA_TOKEN;
 
 async function fdGet(p) {
   const r = await fetch(FD_BASE + p, { headers: { "X-Auth-Token": fdToken() } });
+  if (!r.ok) throw new Error("football-data svarte " + r.status);
+  return r.json();
+}
+async function fdGetV4(p) {
+  const r = await fetch(FD_V4 + p, { headers: { "X-Auth-Token": fdToken() } });
   if (!r.ok) throw new Error("football-data svarte " + r.status);
   return r.json();
 }
@@ -554,6 +569,8 @@ function normalizeFixtures(matches) {
       id: m.id,
       utcDate: m.utcDate,
       status: m.status,
+      minute: (m.minute != null ? m.minute : null),
+      injuryTime: (m.injuryTime != null ? m.injuryTime : null),
       stage: m.stage,
       group: (m.group || "").replace("GROUP_", "") || null,
       matchday: m.matchday || null,
@@ -577,27 +594,63 @@ function featuredIndex(list) {
   return 0;
 }
 
+/* Regner ut gruppetabellen ut fra ferdigspilte gruppekamper (poeng, målforskjell,
+   scorede mål). Brukes når den offisielle /standings-tabellen mangler – API-et gir
+   alltid kampene, så da bygger vi tabellen selv. */
+function computeGroupTables(matches) {
+  const out = {};
+  GROUPS.forEach((g) => {
+    const teams = GROUP_TEAMS[g];
+    const stat = {};
+    teams.forEach((t) => (stat[t] = { pts: 0, gd: 0, gf: 0 }));
+    let played = 0;
+    (matches || []).forEach((m) => {
+      if (m.stage !== "GROUP_STAGE" || m.status !== "FINISHED") return;
+      const h = tlaToId(m.homeTeam), a = tlaToId(m.awayTeam);
+      if (!stat[h] || !stat[a]) return; // tilhører ikke denne gruppen
+      const hs = m.score && m.score.fullTime ? m.score.fullTime.home : null;
+      const as = m.score && m.score.fullTime ? m.score.fullTime.away : null;
+      if (hs == null || as == null) return;
+      played++;
+      stat[h].gf += hs; stat[a].gf += as;
+      stat[h].gd += hs - as; stat[a].gd += as - hs;
+      if (hs > as) stat[h].pts += 3; else if (as > hs) stat[a].pts += 3;
+      else { stat[h].pts += 1; stat[a].pts += 1; }
+    });
+    if (!played) return; // ingen kamper spilt → ikke aktiver gruppen ennå
+    out[g] = teams.slice().sort((x, y) =>
+      stat[y].pts - stat[x].pts || stat[y].gd - stat[x].gd || stat[y].gf - stat[x].gf ||
+      teams.indexOf(x) - teams.indexOf(y)
+    );
+  });
+  return out;
+}
+
 /* ---- Resultatlogikk (brukes av både manuell og automatisk sync) ---- */
 function applyResults(matches, standings) {
   const summary = [];
   const r = db.meta.results;
 
-  // 1) Gruppetabeller
-  if (standings && standings.length) {
-    const groups = r.groups || {};
-    let mapped = 0;
-    standings.forEach((s) => {
-      const g = (s.group || "").replace("GROUP_", "");
-      if (!GROUPS.includes(g) || !s.table) return;
-      const order = s.table
-        .slice()
-        .sort((a, b) => a.position - b.position)
-        .map((row) => tlaToId(row.team))
-        .filter(Boolean);
-      if (order.length === 4) { groups[g] = order; mapped++; }
-    });
-    if (mapped) { r.groups = groups; summary.push(`Gruppetabeller oppdatert (${mapped}/12).`); }
-  }
+  // 1) Gruppetabeller — offisiell /standings hvis tilgjengelig, ellers regnet ut fra kampene
+  const groups = r.groups || {};
+  const fromStandings = {};
+  (standings || []).forEach((s) => {
+    const g = (s.group || "").replace("GROUP_", "");
+    if (!GROUPS.includes(g) || !s.table) return;
+    const order = s.table
+      .slice()
+      .sort((a, b) => a.position - b.position)
+      .map((row) => tlaToId(row.team))
+      .filter(Boolean);
+    if (order.length === 4) fromStandings[g] = order;
+  });
+  const fromMatches = computeGroupTables(matches);
+  let mapped = 0;
+  GROUPS.forEach((g) => {
+    const order = fromStandings[g] || fromMatches[g];
+    if (order && order.length === 4) { groups[g] = order; mapped++; }
+  });
+  if (mapped) { r.groups = groups; summary.push(`Gruppetabeller oppdatert (${mapped}/12).`); }
 
   // 2) Sluttspillkamper
   const finished = (matches || []).filter((m) => m.status === "FINISHED" && FD_STAGE[m.stage]);
@@ -626,8 +679,10 @@ function applyResults(matches, standings) {
 
 async function runSync(force) {
   if (!fdToken()) throw new Error("FOOTBALL_DATA_TOKEN er ikke satt på serveren.");
-  const standings = await getStandings(force);
   const matches = await getMatches(force);
+  // Standings er ekstra – mangler den på gratisnivået, regner vi tabellen fra kampene
+  let standings = [];
+  try { standings = await getStandings(force); } catch (e) { /* hopp over, bruk kampene */ }
   const summary = applyResults(matches, standings);
   saveDb();
   return summary;
@@ -658,6 +713,52 @@ app.post("/api/admin/sync", requireAuth, requireAdmin, async (req, res) => {
     res.json({ ok: true, summary: summary.length ? summary : ["Ingen nye resultater å hente ennå."] });
   } catch (e) {
     res.status(502).json({ error: "Sync feilet: " + e.message });
+  }
+});
+
+/* ---- Kampdetaljer (målscorere + minutt) for én kamp ----
+   Offentlig, brukes av widgeten. Caches per kamp-id. NB: målscorerlister krever
+   ofte et betalt nivå hos football-data – da kommer `goals` tom, og widgeten
+   viser bare stilling og minutt. */
+const SCORE_TYPE = { OWN: "selvmål", PENALTY: "straffe" };
+const matchDetailCache = {}; // id -> { at, data }
+async function getMatchDetail(id) {
+  const c = matchDetailCache[id];
+  if (c) {
+    const live = c.data && (c.data.status === "IN_PLAY" || c.data.status === "PAUSED");
+    const ttl = live ? 30000 : 600000;
+    if (Date.now() - c.at < ttl) return c.data;
+  }
+  const data = await fdGetV4("/matches/" + id);
+  matchDetailCache[id] = { at: Date.now(), data };
+  return data;
+}
+app.get("/api/match/:id", async (req, res) => {
+  if (!fdToken()) return res.json({ ok: false, reason: "no-token" });
+  const id = String(req.params.id).replace(/[^0-9]/g, "");
+  if (!id) return res.json({ ok: false, reason: "bad-id" });
+  try {
+    const m = await getMatchDetail(id);
+    const goals = (m.goals || []).map((g) => ({
+      minute: g.minute != null ? g.minute : null,
+      injuryTime: g.injuryTime != null ? g.injuryTime : null,
+      team: tlaToId(g.team),
+      scorer: (g.scorer && g.scorer.name) || "",
+      type: SCORE_TYPE[g.type] || null,
+    }));
+    res.json({
+      ok: true,
+      id: +id,
+      status: m.status,
+      minute: m.minute != null ? m.minute : null,
+      score: {
+        home: (m.score && m.score.fullTime && m.score.fullTime.home != null) ? m.score.fullTime.home : null,
+        away: (m.score && m.score.fullTime && m.score.fullTime.away != null) ? m.score.fullTime.away : null,
+      },
+      goals,
+    });
+  } catch (e) {
+    res.json({ ok: false, reason: "error", error: e.message });
   }
 });
 

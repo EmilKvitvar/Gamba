@@ -133,8 +133,8 @@ const state = {
   pred: null, step: 0,
   msg: null, busy: false,
   ranking: null, openRow: null,
-  fixtures: null, fxIndex: null,   // kampwidget: data + hvilken kamp som vises
-  admin: { tab: "spillere", players: null, results: null, draftDeadline: null, draftPhase: null },
+  fixtures: null, fxIndex: null, fxDetail: {},   // kampwidget: data, valgt kamp, detaljer per kamp-id
+  admin: { tab: "spillere", players: null, results: null, draftDeadline: null, draftPhase: null, draftNotice: null },
 };
 
 /* ---------------- Hjelpere ---------------- */
@@ -234,10 +234,10 @@ function render() {
   const prevBracketLeft = app.querySelector(".bracket-scroll")?.scrollLeft || 0;
 
   app.classList.toggle("wide", state.view === "predict" && state.step === 2);
-  if (state.view === "login") app.innerHTML = viewLogin();
-  else if (state.view === "predict") app.innerHTML = viewPredict();
-  else if (state.view === "ranking") app.innerHTML = viewRanking();
-  else if (state.view === "admin") app.innerHTML = viewAdmin();
+  if (state.view === "login") app.innerHTML = noticeBar() + viewLogin();
+  else if (state.view === "predict") app.innerHTML = noticeBar() + viewPredict();
+  else if (state.view === "ranking") app.innerHTML = noticeBar() + viewRanking();
+  else if (state.view === "admin") app.innerHTML = noticeBar() + viewAdmin();
 
   requestAnimationFrame(() => {
     const nextBracket = app.querySelector(".bracket-scroll");
@@ -248,6 +248,16 @@ function render() {
   });
 }
 const msgHtml = () => (state.msg ? `<div class="${state.msg.type === "ok" ? "msg-ok" : "msg-err"}">${esc(state.msg.text)}</div>` : "");
+
+/* Rød kunngjøringsboks på toppen for alle. Admin får et ✕ for å fjerne den raskt. */
+function noticeBar() {
+  const n = state.meta && state.meta.notice;
+  if (!n) return "";
+  return `<div class="notice-bar">
+    <span>📢 ${esc(n)}</span>
+    ${state.role === "admin" ? `<button class="notice-x" data-act="clear-notice" aria-label="Fjern melding">✕</button>` : ""}
+  </div>`;
+}
 
 function banner(title, sub, backAct) {
   return `<div class="banner">
@@ -498,12 +508,22 @@ function fxStageLabel(m) {
   };
   return map[m.stage] || "Sluttspill";
 }
-function fxBadge(m) {
-  if (m.status === "IN_PLAY") return `<span class="fx-badge live">● Direkte</span>`;
+function fxBadge(m, minute) {
+  if (m.status === "IN_PLAY") return `<span class="fx-badge live">● ${minute != null ? minute + "'" : "Direkte"}</span>`;
   if (m.status === "PAUSED") return `<span class="fx-badge live">Pause</span>`;
   if (m.status === "FINISHED") return `<span class="fx-badge done">Slutt</span>`;
   if (["POSTPONED", "SUSPENDED", "CANCELLED"].includes(m.status)) return `<span class="fx-badge">Utsatt</span>`;
   return `<span class="fx-badge next">${esc(fxWhen(m.utcDate))}</span>`;
+}
+/* Målscorerliste under stillingen (kommer fra kampdetaljene, kan være tom på gratisnivå) */
+function fxGoals(goals) {
+  if (!goals || !goals.length) return "";
+  return `<div class="fx-goals">${goals.map((g) => `
+    <div class="fx-goal">
+      ${g.team && TEAMS[g.team] ? flag(g.team) : `<span class="flag fx-ph"></span>`}
+      <span class="fx-min">${g.minute != null ? g.minute + "'" + (g.injuryTime ? "+" + g.injuryTime : "") : ""}</span>
+      <span class="fx-scorer">⚽ ${esc(g.scorer)}${g.type ? ` <span class="fx-gtype">(${esc(g.type)})</span>` : ""}</span>
+    </div>`).join("")}</div>`;
 }
 function fixtureWidget() {
   const fx = state.fixtures;
@@ -512,6 +532,9 @@ function fixtureWidget() {
   let i = state.fxIndex;
   if (i == null || i < 0 || i >= list.length) i = (fx.featured != null ? fx.featured : 0);
   const m = list[i];
+  const det = state.fxDetail[m.id] || null;
+  const minute = (det && det.minute != null) ? det.minute : m.minute;
+  const goals = det ? det.goals : null;
   const showScore = ["FINISHED", "IN_PLAY", "PAUSED"].includes(m.status) && m.score.home != null && m.score.away != null;
   const isLive = m.status === "IN_PLAY" || m.status === "PAUSED";
   const mid = showScore
@@ -521,7 +544,7 @@ function fixtureWidget() {
   <div class="card fx-card${isLive ? " islive" : ""}">
     <div class="fx-top">
       <span class="fx-stage">${esc(fxStageLabel(m))}</span>
-      ${fxBadge(m)}
+      ${fxBadge(m, minute)}
     </div>
     <div class="fx-body" data-fx="swipe">
       <button class="fx-arrow" data-act="fx-prev" ${i <= 0 ? "disabled" : ""} aria-label="Forrige">‹</button>
@@ -532,6 +555,7 @@ function fixtureWidget() {
       </div>
       <button class="fx-arrow" data-act="fx-next" ${i >= list.length - 1 ? "disabled" : ""} aria-label="Neste">›</button>
     </div>
+    ${fxGoals(goals)}
     <div class="fx-foot">
       <span>‹ Resultater</span>
       <span class="fx-count">${i + 1} / ${list.length}</span>
@@ -828,6 +852,15 @@ function adminSettings(a) {
       riktig treer videre 1 p · lag til åttedelsfinale 2 p · kvartfinale 4 p · semifinale 6 p · finale 8 p ·
       verdensmester 10 p · riktig bronsevinner 4 p · hver pris 5 p.</div>
     <button class="btn" style="margin-top:12px" data-act="save-settings" ${state.busy ? "disabled" : ""}>Lagre innstillinger</button>
+  </div>
+  <div class="card">
+    <div class="eyebrow">Kunngjøring (rød boks på toppen)</div>
+    <div class="note" style="margin:6px 0">Skriv en melding som vises øverst hos alle – f.eks. «Husk å levere før kl. 9!». La feltet stå tomt og trykk Fjern for å skjule den igjen.</div>
+    <textarea class="input" id="notice-input" rows="2" maxlength="280" placeholder="Skriv en melding…" data-act="set-notice">${esc(a.draftNotice != null ? a.draftNotice : (state.meta.notice || ""))}</textarea>
+    <div class="row" style="gap:8px;margin-top:10px">
+      <button class="btn" data-act="save-notice" ${state.busy ? "disabled" : ""}>Vis melding</button>
+      <button class="btn ghost" data-act="clear-notice" ${state.busy ? "disabled" : ""}>Fjern</button>
+    </div>
   </div>`;
 }
 
@@ -890,6 +923,7 @@ async function loadRanking() {
   catch (e) { state.msg = { type: "err", text: e.message }; }
   await loadFixtures();
   render();
+  ensureMatchDetail(currentFixture());
 }
 
 /* Henter kampliste til widgeten. Feiler stille – widgeten skjuler seg da bare. */
@@ -903,6 +937,28 @@ async function loadFixtures() {
   } catch { /* hold stille */ }
 }
 
+/* Hvilken kamp vises i widgeten akkurat nå */
+function currentFixture() {
+  const fx = state.fixtures;
+  if (!fx || !fx.ok || !fx.matches.length) return null;
+  let i = state.fxIndex;
+  if (i == null || i < 0 || i >= fx.matches.length) i = (fx.featured != null ? fx.featured : 0);
+  return fx.matches[i];
+}
+/* Henter målscorere + minutt for den viste kampen (live/ferdig). Cacher per kamp. */
+async function ensureMatchDetail(m) {
+  if (!m || !["IN_PLAY", "PAUSED", "FINISHED"].includes(m.status)) return;
+  const c = state.fxDetail[m.id];
+  if (c) {
+    if (m.status === "FINISHED" && c.status === "FINISHED") return; // ferdig: hold på det
+    if (c._at && Date.now() - c._at < 20000) return;                // live: maks hvert 20. sek
+  }
+  try {
+    const d = await api("/match/" + m.id);
+    if (d && d.ok) { d._at = Date.now(); state.fxDetail[m.id] = d; if (state.view === "ranking" && !fxDrag) render(); }
+  } catch { /* stille – widgeten viser bare stilling uten scorere */ }
+}
+
 /* Bla én kamp fram (+1 = neste/kommende) eller tilbake (-1 = resultater) */
 function stepFixture(dir) {
   const fx = state.fixtures;
@@ -910,6 +966,7 @@ function stepFixture(dir) {
   let i = (state.fxIndex == null) ? (fx.featured != null ? fx.featured : 0) : state.fxIndex;
   state.fxIndex = Math.max(0, Math.min(fx.matches.length - 1, i + dir));
   render();
+  ensureMatchDetail(currentFixture());
 }
 async function loadAdmin() {
   try {
@@ -1128,6 +1185,25 @@ document.addEventListener("click", async (e) => {
     } catch (err) { state.msg = { type: "err", text: err.message }; }
     state.busy = false; return render();
   }
+  if (act === "save-notice") {
+    const text = ($("#notice-input")?.value ?? a.draftNotice ?? "").trim();
+    state.busy = true; render();
+    try {
+      const r = await api("/admin/notice", "PUT", { notice: text });
+      state.meta.notice = r.notice; a.draftNotice = null;
+      state.msg = { type: "ok", text: r.notice ? "Melding vises nå på toppen ✓" : "Meldingen er fjernet ✓" };
+    } catch (err) { state.msg = { type: "err", text: err.message }; }
+    state.busy = false; return render();
+  }
+  if (act === "clear-notice") {
+    state.busy = true; render();
+    try {
+      const r = await api("/admin/notice", "PUT", { notice: "" });
+      state.meta.notice = r.notice; a.draftNotice = "";
+      state.msg = { type: "ok", text: "Meldingen er fjernet ✓" };
+    } catch (err) { state.msg = { type: "err", text: err.message }; }
+    state.busy = false; return render();
+  }
 });
 
 document.addEventListener("change", async (e) => {
@@ -1160,6 +1236,7 @@ document.addEventListener("input", (e) => {
   const el = e.target.closest("[data-act]");
   if (!el) return;
   if (el.dataset.act === "award-custom") state.pred.awards[el.dataset.k] = el.value || " ";
+  if (el.dataset.act === "set-notice") state.admin.draftNotice = el.value;
   if (el.dataset.act === "res-award") {
     state.admin.results.awards = state.admin.results.awards || {};
     state.admin.results.awards[el.dataset.k] = el.value;
@@ -1202,7 +1279,9 @@ setInterval(async () => {
    man drar i widgeten eller når fanen ligger i bakgrunnen. */
 setInterval(async () => {
   if (state.view !== "ranking" || document.visibilityState !== "visible" || fxDrag) return;
+  try { state.meta = await api("/meta"); } catch { /* behold forrige */ }
   try { state.ranking = await api("/ranking"); } catch { /* behold forrige */ }
   await loadFixtures();
   if (state.view === "ranking" && !fxDrag) render();
+  ensureMatchDetail(currentFixture());
 }, 30000);
