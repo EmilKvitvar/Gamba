@@ -232,6 +232,7 @@ function render() {
   const prevScrollX = window.scrollX;
   const prevScrollY = window.scrollY;
   const prevBracketLeft = app.querySelector(".bracket-scroll")?.scrollLeft || 0;
+  const prevGroupsLeft = [...app.querySelectorAll(".groups-scroll")].map((el) => el.scrollLeft);
 
   app.classList.toggle("wide", state.view === "predict" && state.step === 2);
   if (state.view === "login") app.innerHTML = noticeBar() + viewLogin();
@@ -241,9 +242,10 @@ function render() {
 
   requestAnimationFrame(() => {
     const nextBracket = app.querySelector(".bracket-scroll");
-    if (nextBracket) {
-      nextBracket.scrollLeft = prevBracketLeft;
-    }
+    if (nextBracket) nextBracket.scrollLeft = prevBracketLeft;
+    app.querySelectorAll(".groups-scroll").forEach((el, i) => {
+      if (prevGroupsLeft[i] != null) el.scrollLeft = prevGroupsLeft[i];
+    });
     window.scrollTo(prevScrollX, prevScrollY);
   });
 }
