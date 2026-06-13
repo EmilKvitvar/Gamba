@@ -613,30 +613,35 @@ function featuredIndex(list) {
   return 0;
 }
 
-/* Regner ut gruppetabellen ut fra ferdigspilte gruppekamper (poeng, målforskjell,
-   scorede mål). Brukes når den offisielle /standings-tabellen mangler – API-et gir
-   alltid kampene, så da bygger vi tabellen selv. */
+/* Regner ut gruppetabellen ut fra kampene – inkludert kamper som PÅGÅR, slik at
+   en live-ledelse vises i tabellen med en gang (tabellen er da foreløpig og kan
+   endre seg helt til kampen er ferdig). Brukes når den offisielle /standings-
+   tabellen mangler – API-et gir alltid kampene, så da bygger vi tabellen selv. */
 function computeGroupTables(matches) {
   const out = {};
   GROUPS.forEach((g) => {
     const teams = GROUP_TEAMS[g];
     const stat = {};
     teams.forEach((t) => (stat[t] = { pts: 0, gd: 0, gf: 0 }));
-    let played = 0;
+    let counted = 0;
     (matches || []).forEach((m) => {
-      if (m.stage !== "GROUP_STAGE" || m.status !== "FINISHED") return;
+      if (m.stage !== "GROUP_STAGE") return;
+      const inProgress = m.status === "IN_PLAY" || m.status === "PAUSED";
+      if (m.status !== "FINISHED" && !inProgress) return;
       const h = tlaToId(m.homeTeam), a = tlaToId(m.awayTeam);
       if (!stat[h] || !stat[a]) return; // tilhører ikke denne gruppen
-      const hs = m.score && m.score.fullTime ? m.score.fullTime.home : null;
-      const as = m.score && m.score.fullTime ? m.score.fullTime.away : null;
+      const ft = (m.score && m.score.fullTime) ? m.score.fullTime : {};
+      // live-kamp uten registrert mål ennå teller som 0–0
+      const hs = ft.home != null ? ft.home : (inProgress ? 0 : null);
+      const as = ft.away != null ? ft.away : (inProgress ? 0 : null);
       if (hs == null || as == null) return;
-      played++;
+      counted++;
       stat[h].gf += hs; stat[a].gf += as;
       stat[h].gd += hs - as; stat[a].gd += as - hs;
       if (hs > as) stat[h].pts += 3; else if (as > hs) stat[a].pts += 3;
       else { stat[h].pts += 1; stat[a].pts += 1; }
     });
-    if (!played) return; // ingen kamper spilt → ikke aktiver gruppen ennå
+    if (!counted) return; // ingen kamper i gang/spilt → ikke aktiver gruppen ennå
     out[g] = teams.slice().sort((x, y) =>
       stat[y].pts - stat[x].pts || stat[y].gd - stat[x].gd || stat[y].gf - stat[x].gf ||
       teams.indexOf(x) - teams.indexOf(y)
@@ -795,7 +800,7 @@ async function autoTick() {
   } catch (e) { /* stille – prøver igjen neste minutt */ }
 }
 setInterval(autoTick, 60000);
-if (fdToken()) getMatches(false).catch(() => {}); // varm opp cachen ved oppstart
+if (fdToken()) getMatches(false).catch(() => { }); // varm opp cachen ved oppstart
 
 loadDb();
 app.listen(PORT, () => console.log(`VM-tippet kjører på http://localhost:${PORT}`));
