@@ -623,6 +623,7 @@ function computeGroupTables(matches) {
     const teams = GROUP_TEAMS[g];
     const stat = {};
     teams.forEach((t) => (stat[t] = { pts: 0, gd: 0, gf: 0 }));
+    const groupMatches = []; // for innbyrdes oppgjør
     let counted = 0;
     (matches || []).forEach((m) => {
       if (m.stage !== "GROUP_STAGE") return;
@@ -636,15 +637,27 @@ function computeGroupTables(matches) {
       const as = ft.away != null ? ft.away : (inProgress ? 0 : null);
       if (hs == null || as == null) return;
       counted++;
+      groupMatches.push({ h, a, hs, as });
       stat[h].gf += hs; stat[a].gf += as;
       stat[h].gd += hs - as; stat[a].gd += as - hs;
       if (hs > as) stat[h].pts += 3; else if (as > hs) stat[a].pts += 3;
       else { stat[h].pts += 1; stat[a].pts += 1; }
     });
     if (!counted) return; // ingen kamper i gang/spilt → ikke aktiver gruppen ennå
+    // innbyrdes oppgjør (brukes når poeng/målforskjell/mål er likt).
+    // NB: kan ikke skille lag som står helt likt uten å ha møtt hverandre –
+    // der bruker FIFA fair play (kort), som ikke finnes i gratis-API-et.
+    const h2h = (x, y) => {
+      let r = 0;
+      groupMatches.forEach((m) => {
+        if (m.h === x && m.a === y) r = m.hs > m.as ? -1 : m.as > m.hs ? 1 : r;
+        else if (m.h === y && m.a === x) r = m.hs > m.as ? 1 : m.as > m.hs ? -1 : r;
+      });
+      return r;
+    };
     out[g] = teams.slice().sort((x, y) =>
       stat[y].pts - stat[x].pts || stat[y].gd - stat[x].gd || stat[y].gf - stat[x].gf ||
-      teams.indexOf(x) - teams.indexOf(y)
+      h2h(x, y) || teams.indexOf(x) - teams.indexOf(y)
     );
   });
   return out;
@@ -669,12 +682,16 @@ function applyResults(matches, standings) {
     if (order.length === 4) fromStandings[g] = order;
   });
   const fromMatches = computeGroupTables(matches);
-  let mapped = 0;
+  let mapped = 0, off = 0;
   GROUPS.forEach((g) => {
     const order = fromStandings[g] || fromMatches[g];
-    if (order && order.length === 4) { groups[g] = order; mapped++; }
+    if (order && order.length === 4) { groups[g] = order; mapped++; if (fromStandings[g]) off++; }
   });
-  if (mapped) { r.groups = groups; summary.push(`Gruppetabeller oppdatert (${mapped}/12).`); }
+  if (mapped) {
+    r.groups = groups;
+    const src = off === mapped ? "offisiell tabell" : off ? `${off} offisiell, ${mapped - off} utregnet` : "utregnet fra kampene";
+    summary.push(`Gruppetabeller oppdatert (${mapped}/12 – ${src}).`);
+  }
 
   // 2) Sluttspillkamper
   const finished = (matches || []).filter((m) => m.status === "FINISHED" && FD_STAGE[m.stage]);
