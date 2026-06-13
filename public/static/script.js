@@ -780,17 +780,22 @@ function adminResults(a) {
   const r = a.results;
   const rg = r.groups || {};
   const activeG = GROUPS.filter((g) => rg[g]);
+  const lockedG = (state.meta && state.meta.lockedGroups) || [];
   const groupsHtml = `<div class="note" style="margin:8px 0">Aktiver hver gruppe når de første kampene i den
-      er spilt – poeng telles bare for aktiverte grupper. Hold rekkefølgen oppdatert etter hver kampdag,
-      så oppdateres poengene live hos alle.</div>
+      er spilt – poeng telles bare for aktiverte grupper. Vanligvis oppdateres rekkefølgen automatisk fra API-et.
+      Vil du styre en gruppe selv (f.eks. ved likt på fair play), huk av «Styr manuelt» – da hopper sync over den.</div>
     ${activeG.length < 12 ? `<button class="btn sec" data-act="res-activate" style="margin-bottom:8px">Aktiver alle gruppene (${12 - activeG.length} gjenstår)</button>` : ""}
-    ${GROUPS.map((g) =>
-    rg[g]
-      ? groupCard("Gruppe " + g, rg[g], "res-move", g) +
-      `<button class="btn ghost" data-act="res-deactivate-one" data-g="${g}" style="margin:-4px 0 12px;font-size:12.5px;padding:7px 12px">Skru av gruppe ${g} (tell ikke poeng)</button>`
-      : `<div class="teamrow"><span class="tname">Gruppe ${g}</span>
-            <button class="btn sec" data-act="res-activate-one" data-g="${g}" style="padding:8px 14px">Aktiver</button></div>`
-  ).join("")}`;
+    ${GROUPS.map((g) => {
+    if (!rg[g]) return `<div class="teamrow"><span class="tname">Gruppe ${g}</span>
+            <button class="btn sec" data-act="res-activate-one" data-g="${g}" style="padding:8px 14px">Aktiver</button></div>`;
+    const isLocked = lockedG.includes(g);
+    return groupCard("Gruppe " + g + (isLocked ? " 🔒" : ""), rg[g], "res-move", g) +
+      `<div class="row" style="gap:8px;margin:-4px 0 12px;flex-wrap:wrap">
+        <button class="btn ${isLocked ? "" : "ghost"}" data-act="group-lock" data-g="${g}" style="font-size:12.5px;padding:7px 12px">
+          ${isLocked ? "🔒 Styres manuelt – følg API igjen" : "🔓 Styr manuelt (hopp over sync)"}</button>
+        <button class="btn ghost" data-act="res-deactivate-one" data-g="${g}" style="font-size:12.5px;padding:7px 12px">Skru av gruppe ${g}</button>
+      </div>`;
+  }).join("")}`;
 
   const thirdsHtml = !activeG.length ? "" : `<div class="card">
     <div class="row between"><div class="eyebrow">2 · Treere som gikk videre</div>
@@ -1222,6 +1227,16 @@ document.addEventListener("click", async (e) => {
       state.msg = { type: "ok", text: "Meldingen er fjernet ✓" };
     } catch (err) { state.msg = { type: "err", text: err.message }; }
     state.busy = false; return render();
+  }
+  if (act === "group-lock") {
+    const g = el.dataset.g;
+    const nowLocked = !((state.meta.lockedGroups || []).includes(g));
+    try {
+      const r = await api("/admin/group-lock", "PUT", { group: g, locked: nowLocked });
+      state.meta.lockedGroups = r.lockedGroups || [];
+      state.msg = { type: "ok", text: nowLocked ? `Gruppe ${g} styres nå manuelt – sync hopper over den.` : `Gruppe ${g} følger API-et igjen.` };
+    } catch (err) { state.msg = { type: "err", text: err.message }; }
+    return render();
   }
 });
 

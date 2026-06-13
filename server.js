@@ -129,6 +129,7 @@ function loadDb() {
       deadline: "2026-06-11T07:00:00.000Z", // 09:00 norsk tid
       phase: "auto", // auto | predict | live
       notice: "", // kunngjøring som vises som rød boks på toppen for alle
+      lockedGroups: [], // grupper admin styrer manuelt – sync hopper over disse
       results: { groups: null, thirds: [], stages: { r16: [], qf: [], sf: [], fin: [], win: [] }, bronze: null, awards: {} },
     },
     players: [],
@@ -286,7 +287,7 @@ function isLocked() {
   return Date.now() > new Date(m.deadline).getTime();
 }
 function publicMeta() {
-  return { deadline: db.meta.deadline, phase: db.meta.phase, locked: isLocked(), notice: db.meta.notice || "" };
+  return { deadline: db.meta.deadline, phase: db.meta.phase, locked: isLocked(), notice: db.meta.notice || "", lockedGroups: db.meta.lockedGroups || [] };
 }
 
 /* ---------------- Express ---------------- */
@@ -480,6 +481,18 @@ app.put("/api/admin/settings", requireAuth, requireAdmin, (req, res) => {
 app.put("/api/admin/notice", requireAuth, requireAdmin, (req, res) => {
   const notice = String((req.body && req.body.notice) || "").trim().slice(0, 280);
   db.meta.notice = notice;
+  saveDb();
+  res.json({ ok: true, ...publicMeta() });
+});
+
+/* Lås/lås opp en gruppe for manuell styring. Låste grupper hoppes over av sync. */
+app.put("/api/admin/group-lock", requireAuth, requireAdmin, (req, res) => {
+  const g = String((req.body && req.body.group) || "").toUpperCase();
+  if (!GROUPS.includes(g)) return res.status(400).json({ error: "Ukjent gruppe." });
+  const locked = req.body && req.body.locked;
+  const set = new Set(db.meta.lockedGroups || []);
+  if (locked) set.add(g); else set.delete(g);
+  db.meta.lockedGroups = [...set];
   saveDb();
   res.json({ ok: true, ...publicMeta() });
 });
@@ -682,8 +695,10 @@ function applyResults(matches, standings) {
     if (order.length === 4) fromStandings[g] = order;
   });
   const fromMatches = computeGroupTables(matches);
+  const locked = db.meta.lockedGroups || [];
   let mapped = 0, off = 0;
   GROUPS.forEach((g) => {
+    if (locked.includes(g)) { if (groups[g]) mapped++; return; } // styres manuelt – ikke rør
     const order = fromStandings[g] || fromMatches[g];
     if (order && order.length === 4) { groups[g] = order; mapped++; if (fromStandings[g]) off++; }
   });
