@@ -581,7 +581,9 @@ function viewRanking() {
   if (!r) body = `<div class="center-load"><span class="spin"></span> Regner ut poeng…</div>`;
   else if (!r.rows.length) body = `<div class="card note">Ingen spillere er lagt til ennå.</div>`;
   else
-    body = payoutInfo + `<div class="card" style="padding:4px 8px">` +
+    body = payoutInfo +
+      `<div class="rank-hint">👆 Trykk på en spiller for å se tipset og poengene deres</div>` +
+      `<div class="card" style="padding:4px 8px">` +
       r.rows.map((row, i) => {
         const medal = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : i + 1;
         const open = state.openRow === i;
@@ -597,11 +599,12 @@ function viewRanking() {
           else detail += pickSummary(row.picks, r.results, row.det);
           detail += `</div>`;
         }
-        return `<div class="rankrow" data-act="rank-open" data-i="${i}">
+        return `<div class="rankrow${open ? " open" : ""}" data-act="rank-open" data-i="${i}">
           <span class="ranknum${i < 3 ? " top" : ""}">${medal}</span>
           <span class="rname">${esc(row.name)}</span>
           ${row.submitted ? "" : '<span class="badge warn">ikke levert</span>'}
-          <span class="rpts">${row.total} p</span></div>${detail}`;
+          <span class="rpts">${row.total} p</span>
+          <span class="rank-caret${open ? " open" : ""}" aria-hidden="true">›</span></div>${detail}`;
       }).join("") + `</div>`;
   return banner("Resultatliste", "Poengene oppdateres når resultater legges inn.", state.role === "admin" ? "nav-admin" : state.role ? "nav-predict" : null) + fixtureWidget() + body;
 }
