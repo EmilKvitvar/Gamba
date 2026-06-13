@@ -800,22 +800,33 @@ select.input {
     font-size: 22px;
   }
 }
+
 /* tilstedeværelse i adminpanelet */
-.badge.live { background: var(--green-soft); color: var(--green-dk); }
-.badge.dim { background: #edefea; color: var(--muted); font-weight: 600; }
+.badge.live {
+  background: var(--green-soft);
+  color: var(--green-dk);
+}
+
+.badge.dim {
+  background: #edefea;
+  color: var(--muted);
+  font-weight: 600;
+}
 
 /* mini-gruppetabeller i resultatlisten (scrolles sidelengs) */
 .groups-scroll {
   display: flex;
   gap: 8px;
   overflow-x: auto;
-  overflow-y: hidden; /* samme triks som braketten: ikke spis vertikale sveip */
+  overflow-y: hidden;
+  /* samme triks som braketten: ikke spis vertikale sveip */
   padding: 6px 0 10px;
   margin: 6px 0;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-x pan-y;
   overscroll-behavior-x: contain;
 }
+
 .mini-group {
   flex: none;
   min-width: 158px;
@@ -824,6 +835,7 @@ select.input {
   border-radius: 10px;
   padding: 7px 9px;
 }
+
 .mini-group .gh {
   font-size: 10px;
   font-weight: 800;
@@ -832,87 +844,304 @@ select.input {
   color: var(--muted);
   margin-bottom: 4px;
 }
-.mini-row { display: flex; align-items: center; gap: 6px; padding: 3px 0; font-size: 12.5px; font-weight: 600; }
-.mini-row .flag { width: 18px; height: 13px; }
-.mini-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 108px; }
-.mini-pos {
-  width: 17px; height: 17px; border-radius: 5px; font-size: 10px;
-  display: flex; align-items: center; justify-content: center;
-  font-weight: 800; background: #edefea; color: var(--muted); flex: none;
+
+.mini-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 0;
+  font-size: 12.5px;
+  font-weight: 600;
 }
-.mini-pos.q { background: var(--green); color: #fff; }
-.mini-pos.t { background: var(--gold); color: #fff; }
+
+.mini-row .flag {
+  width: 18px;
+  height: 13px;
+}
+
+.mini-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 108px;
+}
+
+.mini-pos {
+  width: 17px;
+  height: 17px;
+  border-radius: 5px;
+  font-size: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  background: #edefea;
+  color: var(--muted);
+  flex: none;
+}
+
+.mini-pos.q {
+  background: var(--green);
+  color: #fff;
+}
+
+.mini-pos.t {
+  background: var(--gold);
+  color: #fff;
+}
 
 /* poeng per laglinje i mini-gruppene: grønn = 2p, gul = 1p, rød = 0p */
-.mini-row { padding: 3px 5px; border-radius: 7px; }
-.mini-name { flex: 1; min-width: 0; max-width: none; }
-.mini-group { min-width: 176px; }
-.mini-pts { margin-left: auto; font-size: 10.5px; font-weight: 800; color: var(--muted); padding-left: 4px; }
-.mini-row.hit2 { background: linear-gradient(90deg, rgba(21, 122, 74, 0.20), rgba(21, 122, 74, 0)); }
-.mini-row.hit1 { background: linear-gradient(90deg, rgba(201, 155, 28, 0.24), rgba(201, 155, 28, 0)); }
-.mini-row.hit0 { background: linear-gradient(90deg, rgba(190, 59, 49, 0.16), rgba(190, 59, 49, 0)); }
-.mini-row.hit2 .mini-pts { color: var(--green-dk); }
-.mini-row.hit1 .mini-pts { color: #8a6a0d; }
-.mini-row.hit0 .mini-pts { color: var(--red); }
+.mini-row {
+  padding: 3px 5px;
+  border-radius: 7px;
+}
+
+.mini-name {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+}
+
+.mini-group {
+  min-width: 176px;
+}
+
+.mini-pts {
+  margin-left: auto;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--muted);
+  padding-left: 4px;
+}
+
+.mini-row.hit2 {
+  background: linear-gradient(90deg, rgba(21, 122, 74, 0.20), rgba(21, 122, 74, 0));
+}
+
+.mini-row.hit1 {
+  background: linear-gradient(90deg, rgba(201, 155, 28, 0.24), rgba(201, 155, 28, 0));
+}
+
+.mini-row.hit0 {
+  background: linear-gradient(90deg, rgba(190, 59, 49, 0.16), rgba(190, 59, 49, 0));
+}
+
+.mini-row.hit2 .mini-pts {
+  color: var(--green-dk);
+}
+
+.mini-row.hit1 .mini-pts {
+  color: #8a6a0d;
+}
+
+.mini-row.hit0 .mini-pts {
+  color: var(--red);
+}
 
 /* chips i sluttspill-/treerlistene farges mot fasit */
-.chip.hit { border-color: var(--green); background: var(--green-soft); color: var(--green-dk); }
-.chip.miss { border-color: #ecc8c4; background: #fdf0ee; color: #8c453f; }
+.chip.hit {
+  border-color: var(--green);
+  background: var(--green-soft);
+  color: var(--green-dk);
+}
+
+.chip.miss {
+  border-color: #ecc8c4;
+  background: #fdf0ee;
+  color: #8c453f;
+}
 
 /* poengnedbryting per kategori */
-.score-line { display: flex; align-items: baseline; gap: 8px; padding: 4px 0; border-bottom: 1px dashed var(--line); font-size: 13px; }
-.score-line:last-child { border-bottom: none; }
-.score-line > span:first-child { font-weight: 700; }
-.score-sub { color: var(--muted); font-size: 12px; flex: 1; text-align: right; }
-.score-line b { min-width: 44px; text-align: right; color: var(--green-dk); }
-.score-line.total { border-top: 2px solid var(--ink); margin-top: 2px; font-size: 14.5px; }
+.score-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px dashed var(--line);
+  font-size: 13px;
+}
+
+.score-line:last-child {
+  border-bottom: none;
+}
+
+.score-line>span:first-child {
+  font-weight: 700;
+}
+
+.score-sub {
+  color: var(--muted);
+  font-size: 12px;
+  flex: 1;
+  text-align: right;
+}
+
+.score-line b {
+  min-width: 44px;
+  text-align: right;
+  color: var(--green-dk);
+}
+
+.score-line.total {
+  border-top: 2px solid var(--ink);
+  margin-top: 2px;
+  font-size: 14.5px;
+}
 
 /* seksjonsoverskrifter med poeng oppe til høyre i tipsoversikten */
-.sec-head { display: flex; align-items: baseline; gap: 8px; justify-content: space-between; margin: 10px 0 4px; }
-.detail .sec-head:first-child { margin-top: 0; }
-.sec-pts {
-  flex: none; font-size: 12.5px; font-weight: 800; color: var(--green-dk);
-  background: var(--green-soft); border-radius: 999px; padding: 2px 10px;
+.sec-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  justify-content: space-between;
+  margin: 10px 0 4px;
 }
+
+.detail .sec-head:first-child {
+  margin-top: 0;
+}
+
+.sec-pts {
+  flex: none;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--green-dk);
+  background: var(--green-soft);
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+
 /* 3.-plassrad som gikk videre som treer: grønn fade uten poengtall (poenget telles under Treere) */
-.mini-row.hitT { background: linear-gradient(90deg, rgba(21, 122, 74, 0.16), rgba(21, 122, 74, 0)); }
+.mini-row.hitT {
+  background: linear-gradient(90deg, rgba(21, 122, 74, 0.16), rgba(21, 122, 74, 0));
+}
+
 /* prislinjer */
-.aw-hit { color: var(--green-dk); font-weight: 800; }
-.aw-miss { color: var(--red); font-weight: 800; }
-.trophy-line .sec-pts { background: rgba(255, 255, 255, 0.25); color: #fff; }
+.aw-hit {
+  color: var(--green-dk);
+  font-weight: 800;
+}
+
+.aw-miss {
+  color: var(--red);
+  font-weight: 800;
+}
+
+.trophy-line .sec-pts {
+  background: rgba(255, 255, 255, 0.25);
+  color: #fff;
+}
 
 /* poeng per gruppe i kortoverskriften (x/8p) */
-.mini-group .gh { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
-.gh-pts { font-weight: 800; font-size: 11px; letter-spacing: 0; color: var(--green-dk); text-transform: none; }
+.mini-group .gh {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.gh-pts {
+  font-weight: 800;
+  font-size: 11px;
+  letter-spacing: 0;
+  color: var(--green-dk);
+  text-transform: none;
+}
 
 /* Knockout-stage-seksjonen i tipsoversikten */
-.ko-title { text-align: center; font-size: 17px; font-weight: 800; letter-spacing: -0.01em; margin: 16px 0 0; }
-.round-head {
-  display: flex; justify-content: center; align-items: baseline; gap: 8px;
-  font-size: 15px; font-weight: 800; margin: 12px 0 2px; text-align: center;
+.ko-title {
+  text-align: center;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  margin: 16px 0 0;
 }
-.ko-box { text-align: center; }
-.final-box { border: 2px solid var(--gold); background: #fffdf6; }
-.final-box .chip { font-size: 15px; padding: 6px 14px; font-weight: 800; }
-.final-box .chip .flag { width: 24px; height: 17px; }
+
+.round-head {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 800;
+  margin: 12px 0 2px;
+  text-align: center;
+}
+
+.ko-box {
+  text-align: center;
+}
+
+.final-box {
+  border: 2px solid var(--gold);
+  background: #fffdf6;
+}
+
+.final-box .chip {
+  font-size: 15px;
+  padding: 6px 14px;
+  font-weight: 800;
+}
+
+.final-box .chip .flag {
+  width: 24px;
+  height: 17px;
+}
 
 /* sammenleggbar poengoversikt */
-.score-fold { margin: 6px 0 10px; }
-.score-fold summary {
-  cursor: pointer; font-weight: 800; font-size: 13.5px;
-  padding: 11px 12px; background: #f7f9f5; border: 1px solid var(--line);
-  border-radius: 11px; list-style: none; user-select: none;
+.score-fold {
+  margin: 6px 0 10px;
 }
-.score-fold summary::-webkit-details-marker { display: none; }
-.score-fold summary::after { content: " ▾"; color: var(--muted); }
-.score-fold[open] summary { border-radius: 11px 11px 0 0; border-bottom: none; }
-.score-fold[open] summary::after { content: " ▴"; }
-.score-fold .score-table { margin: 0; border: 1px solid var(--line); border-top: none; border-radius: 0 0 11px 11px; }
+
+.score-fold summary {
+  cursor: pointer;
+  font-weight: 800;
+  font-size: 13.5px;
+  padding: 11px 12px;
+  background: #f7f9f5;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  list-style: none;
+  user-select: none;
+}
+
+.score-fold summary::-webkit-details-marker {
+  display: none;
+}
+
+.score-fold summary::after {
+  content: " ▾";
+  color: var(--muted);
+}
+
+.score-fold[open] summary {
+  border-radius: 11px 11px 0 0;
+  border-bottom: none;
+}
+
+.score-fold[open] summary::after {
+  content: " ▴";
+}
+
+.score-fold .score-table {
+  margin: 0;
+  border: 1px solid var(--line);
+  border-top: none;
+  border-radius: 0 0 11px 11px;
+}
 
 /* tydeligere fargekoder i mini-gruppene (overstyrer fade-versjonen) */
-.mini-row.hit2 { background: rgba(21, 122, 74, 0.15); }
-.mini-row.hit1 { background: rgba(212, 168, 38, 0.22); }
-.mini-row.hit0 { background: rgba(190, 59, 49, 0.11); }
+.mini-row.hit2 {
+  background: rgba(21, 122, 74, 0.15);
+}
+
+.mini-row.hit1 {
+  background: rgba(212, 168, 38, 0.22);
+}
+
+.mini-row.hit0 {
+  background: rgba(190, 59, 49, 0.11);
+}
 
 /* ============================================================
    TEMA: VM 26 — offisiell digital-palett
@@ -941,12 +1170,22 @@ select.input {
 }
 
 /* display-typografi */
-h1.title, .ko-title, .round-head > span:first-child, .champ-box .who {
+h1.title,
+.ko-title,
+.round-head>span:first-child,
+.champ-box .who {
   font-family: 'Archivo Black', 'Arial Black', sans-serif;
   font-weight: 400;
 }
-h1.title { text-transform: uppercase; letter-spacing: 0; }
-.ko-title { text-transform: uppercase; }
+
+h1.title {
+  text-transform: uppercase;
+  letter-spacing: 0;
+}
+
+.ko-title {
+  text-transform: uppercase;
+}
 
 /* banner: maroon→laks med blå/mint geometriske blokker */
 .banner {
@@ -954,64 +1193,362 @@ h1.title { text-transform: uppercase; letter-spacing: 0; }
   position: relative;
   overflow: hidden;
 }
+
 .banner::before {
-  content: ""; position: absolute; right: -46px; bottom: -90px;
-  width: 210px; height: 210px; background: var(--green);
-  transform: rotate(18deg); border-radius: 26px; z-index: 0;
+  content: "";
+  position: absolute;
+  right: -46px;
+  bottom: -90px;
+  width: 210px;
+  height: 210px;
+  background: var(--green);
+  transform: rotate(18deg);
+  border-radius: 26px;
+  z-index: 0;
 }
+
 .banner::after {
-  content: ""; position: absolute; right: -86px; bottom: -150px;
-  width: 210px; height: 210px; background: var(--mint);
-  transform: rotate(18deg); border-radius: 26px; z-index: 0;
+  content: "";
+  position: absolute;
+  right: -86px;
+  bottom: -150px;
+  width: 210px;
+  height: 210px;
+  background: var(--mint);
+  transform: rotate(18deg);
+  border-radius: 26px;
+  z-index: 0;
 }
-.banner > * { position: relative; z-index: 2; }
-.banner .eyebrow { color: #F6CBB6; }
-.banner .sub { color: #FBE3D6; }
+
+.banner>* {
+  position: relative;
+  z-index: 2;
+}
+
+.banner .eyebrow {
+  color: #F6CBB6;
+}
+
+.banner .sub {
+  color: #FBE3D6;
+}
 
 /* steg-indikator */
-.step.on { background: var(--ink); border-color: var(--ink); }
-.step.done { background: var(--mint-soft); color: var(--mint-ink); border-color: var(--mint-soft); }
+.step.on {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.step.done {
+  background: var(--mint-soft);
+  color: var(--mint-ink);
+  border-color: var(--mint-soft);
+}
 
 /* braketten: mørke broadcast-kamphoder + trigram-koder */
-.bmatch .mhead { background: var(--ink); color: #CBBFB7; padding: 6px 10px; }
+.bmatch .mhead {
+  background: var(--ink);
+  color: #CBBFB7;
+  padding: 6px 10px;
+}
+
 .tla {
   font-family: 'Archivo Black', 'Arial Black', sans-serif;
-  font-size: 10px; color: #B3A79F; width: 32px; flex: none; letter-spacing: 0.02em;
+  font-size: 10px;
+  color: #B3A79F;
+  width: 32px;
+  flex: none;
+  letter-spacing: 0.02em;
 }
-.final-card { border-color: var(--green); }
-.final-card .mhead { background: var(--green); color: #fff; }
-.bronze-card { border-color: var(--gold); }
+
+.final-card {
+  border-color: var(--green);
+}
+
+.final-card .mhead {
+  background: var(--green);
+  color: #fff;
+}
+
+.bronze-card {
+  border-color: var(--gold);
+}
 
 /* «videre»/suksess = mint */
-.bteam.win { background: var(--mint-soft); }
-.bteam.win .tname { color: var(--mint-ink); }
-.tick { color: var(--mint-ink) !important; }
-.chip.hit { border-color: #7ED9B8; background: var(--mint-soft); color: var(--mint-ink); }
-.badge.ok { background: var(--mint-soft); color: var(--mint-ink); }
-.badge.live { background: var(--mint-soft); color: var(--mint-ink); }
+.bteam.win {
+  background: var(--mint-soft);
+}
+
+.bteam.win .tname {
+  color: var(--mint-ink);
+}
+
+.tick {
+  color: var(--mint-ink) !important;
+}
+
+.chip.hit {
+  border-color: #7ED9B8;
+  background: var(--mint-soft);
+  color: var(--mint-ink);
+}
+
+.badge.ok {
+  background: var(--mint-soft);
+  color: var(--mint-ink);
+}
+
+.badge.live {
+  background: var(--mint-soft);
+  color: var(--mint-ink);
+}
 
 /* runde-overskrifter med blå→mint-streker */
-.round-head { text-transform: uppercase; gap: 10px; }
-.round-head::before, .round-head::after {
-  content: ""; flex: 1; height: 3px; border-radius: 2px;
+.round-head {
+  text-transform: uppercase;
+  gap: 10px;
+}
+
+.round-head::before,
+.round-head::after {
+  content: "";
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
   background: linear-gradient(90deg, var(--green), var(--mint));
 }
 
 /* poengfargene (grønn/gul/rød beholdes, men varmet til paletten) */
-.mini-row.hit2 { background: #DDF3E4; }
-.mini-row.hit1 { background: #FCF0D8; }
-.mini-row.hit0 { background: #FBE7E0; }
-.mini-row.hit2 .mini-pts { color: #0B6B33; }
-.mini-row.hit1 .mini-pts { color: #9A6B00; }
-.mini-row.hit0 .mini-pts { color: var(--red); }
-.chip.miss { border-color: #EFC0B3; background: #FBE7E0; color: #9C4A33; }
+.mini-row.hit2 {
+  background: #DDF3E4;
+}
+
+.mini-row.hit1 {
+  background: #FCF0D8;
+}
+
+.mini-row.hit0 {
+  background: #FBE7E0;
+}
+
+.mini-row.hit2 .mini-pts {
+  color: #0B6B33;
+}
+
+.mini-row.hit1 .mini-pts {
+  color: #9A6B00;
+}
+
+.mini-row.hit0 .mini-pts {
+  color: var(--red);
+}
+
+.chip.miss {
+  border-color: #EFC0B3;
+  background: #FBE7E0;
+  color: #9C4A33;
+}
 
 /* gull beholdes til trofé/podium (offisielt trofé-gull) */
-.trophy-line { background: linear-gradient(135deg, #C4892B, #E0B05A); }
-.champ-box { background: linear-gradient(135deg, #C4892B, #E0B05A); }
+.trophy-line {
+  background: linear-gradient(135deg, #C4892B, #E0B05A);
+}
+
+.champ-box {
+  background: linear-gradient(135deg, #C4892B, #E0B05A);
+}
 
 /* småjusteringer */
-.bottombar { background: rgba(255, 255, 255, 0.97); }
-.score-line.total { border-top-color: var(--ink); }
-.score-fold summary { background: #F7F4F1; }
-.detail { background: #F8F5F2; }
+.bottombar {
+  background: rgba(255, 255, 255, 0.97);
+}
+
+.score-line.total {
+  border-top-color: var(--ink);
+}
+
+.score-fold summary {
+  background: #F7F4F1;
+}
+
+.detail {
+  background: #F8F5F2;
+}
+
+/* ---------- kampwidget (swipebar) øverst på resultatlista ---------- */
+.fx-card {
+  margin-bottom: 10px;
+  padding: 12px 12px 8px;
+  overflow: hidden;
+}
+
+.fx-card.islive {
+  border-color: var(--green);
+  box-shadow: 0 0 0 2px var(--green-soft);
+}
+
+.fx-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.fx-stage {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.fx-badge {
+  font-size: 11px;
+  font-weight: 800;
+  border-radius: 999px;
+  padding: 3px 10px;
+  background: #edefea;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.fx-badge.next {
+  background: var(--green-soft);
+  color: var(--green-dk);
+}
+
+.fx-badge.done {
+  background: #e7e9e4;
+  color: var(--ink);
+}
+
+.fx-badge.live {
+  background: var(--red);
+  color: #fff;
+  animation: fx-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes fx-pulse {
+
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.fx-body {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.fx-arrow {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: #f6f8f4;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--green-dk);
+  cursor: pointer;
+}
+
+.fx-arrow:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+
+.fx-match {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: transform 0.15s ease;
+  will-change: transform;
+}
+
+.fx-team {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fx-team:last-child {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+
+.fx-team .flag {
+  width: 30px;
+  height: 22px;
+}
+
+.fx-ph {
+  background: #e7e9e4;
+}
+
+.fx-tn {
+  font-weight: 700;
+  font-size: 14px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fx-score {
+  flex: none;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--green-dk);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.fx-score span {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.fx-score.live {
+  color: var(--red);
+}
+
+.fx-vs {
+  flex: none;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.fx-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.fx-count {
+  background: var(--green-soft);
+  color: var(--green-dk);
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-weight: 800;
+}

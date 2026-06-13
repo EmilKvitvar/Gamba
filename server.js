@@ -475,85 +475,207 @@ app.put("/api/admin/settings", requireAuth, requireAdmin, (req, res) => {
   res.json({ ok: true, ...publicMeta() });
 });
 
-/* ---- Auto-sync fra football-data.org (valgfritt) ----
+/* ============================================================
+   Integrasjon mot football-data.org
    Gratis nøkkel: https://www.football-data.org/  →  sett FOOTBALL_DATA_TOKEN.
-   Henter gruppetabeller + ferdigspilte sluttspillkamper og fyller inn resultater.
-   Admin kan alltid overstyre manuelt etterpå. */
+   - /api/fixtures        : offentlig kampliste (kommende/live/ferdig) til widgeten
+   - /api/admin/sync      : manuell henting av resultater (admin)
+   - autoTick()           : automatisk periodisk henting når det er kamper
+   All henting fra football-data caches i minnet så vi ikke bryter rategrensen
+   (gratis: ~10 kall/min). Klientene snakker bare med VÅR server, aldri direkte
+   med football-data – derfor ligger heller ikke API-nøkkelen i nettleseren.
+   ============================================================ */
+const FD_BASE = "https://api.football-data.org/v4/competitions/WC";
 const FD_STAGE = {
   LAST_32: "r32", ROUND_OF_32: "r32",
   LAST_16: "r16", ROUND_OF_16: "r16",
   QUARTER_FINALS: "qf", SEMI_FINALS: "sf",
   THIRD_PLACE: "bronze", FINAL: "final",
 };
-app.post("/api/admin/sync", requireAuth, requireAdmin, async (req, res) => {
-  const token = process.env.FOOTBALL_DATA_TOKEN;
-  if (!token) return res.status(400).json({ error: "FOOTBALL_DATA_TOKEN er ikke satt på serveren." });
-  const fd = async (p) => {
-    const r = await fetch("https://api.football-data.org/v4/competitions/WC" + p, {
-      headers: { "X-Auth-Token": token },
+const fdToken = () => process.env.FOOTBALL_DATA_TOKEN;
+
+async function fdGet(p) {
+  const r = await fetch(FD_BASE + p, { headers: { "X-Auth-Token": fdToken() } });
+  if (!r.ok) throw new Error("football-data svarte " + r.status);
+  return r.json();
+}
+/* Oversetter et football-data-lagobjekt til vår interne lag-id (FIFA-trigram) */
+function tlaToId(team) {
+  const tla = (team && team.tla ? team.tla : "").toLowerCase();
+  if (TEAM_GROUP[tla]) return tla;
+  const name = norm(team && team.name);
+  return Object.keys(TEAM_GROUP).find((id) => name.includes(id)) || null;
+}
+
+/* ---- Cache (i minnet) ---- */
+const fdCache = { matches: null, matchesAt: 0, standings: null, standingsAt: 0 };
+const FD_MIN_GAP = 20000;          // aldri to kall tettere enn 20 sek
+const FD_TTL_LIVE = 30000;         // 30 sek mens en kamp pågår
+const FD_TTL_IDLE = 300000;        // 5 min ellers
+const FD_TTL_STANDINGS = 120000;   // tabeller endrer seg sjeldnere
+
+const hasLive = (matches) =>
+  (matches || []).some((m) => m.status === "IN_PLAY" || m.status === "PAUSED");
+
+async function getMatches(force) {
+  const age = Date.now() - fdCache.matchesAt;
+  if (fdCache.matches && !force) {
+    const ttl = hasLive(fdCache.matches) ? FD_TTL_LIVE : FD_TTL_IDLE;
+    if (age < ttl) return fdCache.matches;
+  }
+  if (fdCache.matches && age < FD_MIN_GAP) return fdCache.matches; // hard ratevern
+  const data = await fdGet("/matches");
+  fdCache.matches = data.matches || [];
+  fdCache.matchesAt = Date.now();
+  return fdCache.matches;
+}
+async function getStandings(force) {
+  const age = Date.now() - fdCache.standingsAt;
+  if (fdCache.standings && !force && age < FD_TTL_STANDINGS) return fdCache.standings;
+  const data = await fdGet("/standings");
+  fdCache.standings = data.standings || [];
+  fdCache.standingsAt = Date.now();
+  return fdCache.standings;
+}
+
+/* ---- Normalisering til widgeten ---- */
+function fxTeam(t) {
+  if (!t) return { id: null, name: "?", tla: "", crest: null };
+  return {
+    id: tlaToId(t),
+    name: t.shortName || t.name || t.tla || "?",
+    tla: t.tla || "",
+    crest: t.crest || null,
+  };
+}
+function normalizeFixtures(matches) {
+  return (matches || [])
+    .map((m) => ({
+      id: m.id,
+      utcDate: m.utcDate,
+      status: m.status,
+      stage: m.stage,
+      group: (m.group || "").replace("GROUP_", "") || null,
+      matchday: m.matchday || null,
+      home: fxTeam(m.homeTeam),
+      away: fxTeam(m.awayTeam),
+      score: {
+        home: (m.score && m.score.fullTime && m.score.fullTime.home != null) ? m.score.fullTime.home : null,
+        away: (m.score && m.score.fullTime && m.score.fullTime.away != null) ? m.score.fullTime.away : null,
+      },
+    }))
+    .sort((a, b) => new Date(a.utcDate) - new Date(b.utcDate));
+}
+/* Hvilken kamp skal vises først: live → neste kommende → siste ferdigspilte */
+function featuredIndex(list) {
+  let i = list.findIndex((m) => m.status === "IN_PLAY" || m.status === "PAUSED");
+  if (i >= 0) return i;
+  const now = Date.now();
+  i = list.findIndex((m) => (m.status === "SCHEDULED" || m.status === "TIMED") && new Date(m.utcDate).getTime() >= now);
+  if (i >= 0) return i;
+  for (let j = list.length - 1; j >= 0; j--) if (list[j].status === "FINISHED") return j;
+  return 0;
+}
+
+/* ---- Resultatlogikk (brukes av både manuell og automatisk sync) ---- */
+function applyResults(matches, standings) {
+  const summary = [];
+  const r = db.meta.results;
+
+  // 1) Gruppetabeller
+  if (standings && standings.length) {
+    const groups = r.groups || {};
+    let mapped = 0;
+    standings.forEach((s) => {
+      const g = (s.group || "").replace("GROUP_", "");
+      if (!GROUPS.includes(g) || !s.table) return;
+      const order = s.table
+        .slice()
+        .sort((a, b) => a.position - b.position)
+        .map((row) => tlaToId(row.team))
+        .filter(Boolean);
+      if (order.length === 4) { groups[g] = order; mapped++; }
     });
-    if (!r.ok) throw new Error("football-data svarte " + r.status);
-    return r.json();
-  };
-  const tlaToId = (team) => {
-    const tla = (team && team.tla ? team.tla : "").toLowerCase();
-    if (TEAM_GROUP[tla]) return tla;
-    const name = norm(team && team.name);
-    return Object.keys(TEAM_GROUP).find((id) => name.includes(id)) || null;
-  };
+    if (mapped) { r.groups = groups; summary.push(`Gruppetabeller oppdatert (${mapped}/12).`); }
+  }
+
+  // 2) Sluttspillkamper
+  const finished = (matches || []).filter((m) => m.status === "FINISHED" && FD_STAGE[m.stage]);
+  const winners = { r32: [], r16: [], qf: [], sf: [], bronze: [], final: [] };
+  const r32teams = new Set();
+  finished.forEach((m) => {
+    const stage = FD_STAGE[m.stage];
+    const home = tlaToId(m.homeTeam), away = tlaToId(m.awayTeam);
+    if (stage === "r32") { if (home) r32teams.add(home); if (away) r32teams.add(away); }
+    const w = m.score && m.score.winner === "HOME_TEAM" ? home : m.score && m.score.winner === "AWAY_TEAM" ? away : null;
+    if (w) winners[stage].push(w);
+  });
+  if (r32teams.size && r.groups) {
+    const top2 = new Set(GROUPS.flatMap((g) => (r.groups[g] || []).slice(0, 2)));
+    const thirds = [...r32teams].filter((t) => !top2.has(t));
+    if (thirds.length) { r.thirds = thirds; summary.push(`Treere videre: ${thirds.length}.`); }
+  }
+  if (winners.r32.length) { r.stages.r16 = winners.r32; summary.push(`Til åttedelsfinale: ${winners.r32.length}.`); }
+  if (winners.r16.length) { r.stages.qf = winners.r16; summary.push(`Til kvartfinale: ${winners.r16.length}.`); }
+  if (winners.qf.length) { r.stages.sf = winners.qf; summary.push(`Til semifinale: ${winners.qf.length}.`); }
+  if (winners.sf.length) { r.stages.fin = winners.sf; summary.push(`Til finale: ${winners.sf.length}.`); }
+  if (winners.final.length) { r.stages.win = winners.final; summary.push("Verdensmester registrert! 🏆"); }
+  if (winners.bronze.length) { r.bronze = winners.bronze[0]; summary.push("Bronsevinner registrert."); }
+  return summary;
+}
+
+async function runSync(force) {
+  if (!fdToken()) throw new Error("FOOTBALL_DATA_TOKEN er ikke satt på serveren.");
+  const standings = await getStandings(force);
+  const matches = await getMatches(force);
+  const summary = applyResults(matches, standings);
+  saveDb();
+  return summary;
+}
+
+/* ---- Endepunkter ---- */
+// Offentlig: brukes av kampwidgeten øverst på resultatlista
+app.get("/api/fixtures", async (req, res) => {
+  if (!fdToken()) return res.json({ ok: false, reason: "no-token", matches: [] });
   try {
-    const summary = [];
-    const r = db.meta.results;
-
-    // 1) Gruppetabeller
-    const st = await fd("/standings");
-    if (st.standings && st.standings.length) {
-      const groups = r.groups || {};
-      let mapped = 0;
-      st.standings.forEach((s) => {
-        const g = (s.group || "").replace("GROUP_", "");
-        if (!GROUPS.includes(g) || !s.table) return;
-        const order = s.table
-          .slice()
-          .sort((a, b) => a.position - b.position)
-          .map((row) => tlaToId(row.team))
-          .filter(Boolean);
-        if (order.length === 4) { groups[g] = order; mapped++; }
-      });
-      if (mapped) { r.groups = groups; summary.push(`Gruppetabeller oppdatert (${mapped}/12).`); }
+    const matches = await getMatches(false);
+    const list = normalizeFixtures(matches);
+    res.json({ ok: true, matches: list, featured: featuredIndex(list), fetchedAt: fdCache.matchesAt });
+  } catch (e) {
+    if (fdCache.matches) {
+      const list = normalizeFixtures(fdCache.matches);
+      return res.json({ ok: true, stale: true, matches: list, featured: featuredIndex(list), fetchedAt: fdCache.matchesAt });
     }
+    res.json({ ok: false, reason: "error", error: e.message, matches: [] });
+  }
+});
 
-    // 2) Sluttspillkamper
-    const mm = await fd("/matches");
-    const finished = (mm.matches || []).filter((m) => m.status === "FINISHED" && FD_STAGE[m.stage]);
-    const winners = { r32: [], r16: [], qf: [], sf: [], bronze: [], final: [] };
-    const r32teams = new Set();
-    finished.forEach((m) => {
-      const stage = FD_STAGE[m.stage];
-      const home = tlaToId(m.homeTeam), away = tlaToId(m.awayTeam);
-      if (stage === "r32") { if (home) r32teams.add(home); if (away) r32teams.add(away); }
-      const w = m.score && m.score.winner === "HOME_TEAM" ? home : m.score && m.score.winner === "AWAY_TEAM" ? away : null;
-      if (w) winners[stage].push(w);
-    });
-    // Treere som gikk videre = lag i 16-delsfinalene som ikke var topp 2
-    if (r32teams.size && r.groups) {
-      const top2 = new Set(GROUPS.flatMap((g) => (r.groups[g] || []).slice(0, 2)));
-      const thirds = [...r32teams].filter((t) => !top2.has(t));
-      if (thirds.length) { r.thirds = thirds; summary.push(`Treere videre: ${thirds.length}.`); }
-    }
-    if (winners.r32.length) { r.stages.r16 = winners.r32; summary.push(`Til åttedelsfinale: ${winners.r32.length}.`); }
-    if (winners.r16.length) { r.stages.qf = winners.r16; summary.push(`Til kvartfinale: ${winners.r16.length}.`); }
-    if (winners.qf.length) { r.stages.sf = winners.qf; summary.push(`Til semifinale: ${winners.qf.length}.`); }
-    if (winners.sf.length) { r.stages.fin = winners.sf; summary.push(`Til finale: ${winners.sf.length}.`); }
-    if (winners.final.length) { r.stages.win = winners.final; summary.push("Verdensmester registrert! 🏆"); }
-    if (winners.bronze.length) { r.bronze = winners.bronze[0]; summary.push("Bronsevinner registrert."); }
-
-    saveDb();
+// Admin: manuell henting (henter ferskt, uavhengig av cache)
+app.post("/api/admin/sync", requireAuth, requireAdmin, async (req, res) => {
+  if (!fdToken()) return res.status(400).json({ error: "FOOTBALL_DATA_TOKEN er ikke satt på serveren." });
+  try {
+    const summary = await runSync(true);
     res.json({ ok: true, summary: summary.length ? summary : ["Ingen nye resultater å hente ennå."] });
   } catch (e) {
     res.status(502).json({ error: "Sync feilet: " + e.message });
   }
 });
+
+/* ---- Automatisk periodisk henting ----
+   Sjekker hvert minutt. Når en kamp pågår synkes resultatene ofte (hvert ~90 sek),
+   ellers en sjelden gang (hver halvtime) som sikkerhetsnett. Gjør ingenting uten token. */
+let lastAutoSync = 0;
+async function autoTick() {
+  if (!fdToken()) return;
+  try {
+    const matches = await getMatches(false); // oppdaterer cachen etter TTL
+    const live = hasLive(matches);
+    const due = Date.now() - lastAutoSync > (live ? 90000 : 1800000);
+    if (due) { await runSync(false); lastAutoSync = Date.now(); }
+  } catch (e) { /* stille – prøver igjen neste minutt */ }
+}
+setInterval(autoTick, 60000);
+if (fdToken()) getMatches(false).catch(() => {}); // varm opp cachen ved oppstart
 
 loadDb();
 app.listen(PORT, () => console.log(`VM-tippet kjører på http://localhost:${PORT}`));

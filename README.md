@@ -85,14 +85,29 @@ vm-tippet/
 ## 4 · Automatiske resultater (football-data.org)
 
 1. Registrer deg gratis på [football-data.org](https://www.football-data.org/) og hent API-nøkkelen din.
-2. Sett den som miljøvariabel `FOOTBALL_DATA_TOKEN` (lokalt eller på Render).
+2. Sett den som miljøvariabel `FOOTBALL_DATA_TOKEN` (lokalt eller på Render). **Ikke** legg nøkkelen
+   i koden eller i git – den skal bare ligge som miljøvariabel på serveren.
 3. I adminpanelet → **Resultater** → trykk **«Hent resultater automatisk»**.
    Serveren henter da gruppetabellene og alle ferdigspilte sluttspillkamper for VM
    og fyller inn resultatene. Du kan alltid justere manuelt etterpå og trykke
    **Lagre resultater**.
 
-Gratisnivået hos football-data har en grense på ca. 10 kall i minuttet –
-synken bruker 2, så trykk på knappen et par ganger om dagen, ikke i loop. 🙂
+### Automatisk oppdatering + kampwidget
+
+Når `FOOTBALL_DATA_TOKEN` er satt skjer to ting av seg selv:
+
+- **Auto-sync:** serveren henter resultater jevnlig på egen hånd – ofte (hvert ~90. sek) mens
+  en kamp pågår, og som et sikkerhetsnett en gang i halvtimen ellers. Poengene oppdateres
+  altså uten at du trenger å trykke på noe under kampene.
+- **Kampwidget:** øverst på resultatlista vises den kampen som er live (eller den neste).
+  Dra til høyre (eller pil ►) for neste kamp, til venstre (eller pil ◄) for ferdigspilte
+  resultater. Den oppdaterer seg selv hvert 30. sekund.
+
+Klientene snakker bare med din egen server (`/api/fixtures`), aldri direkte med
+football-data – og alle svar caches, så rategrensen på ca. 10 kall/min holder med god margin.
+
+Gratisnivået hos football-data har altså en grense på ca. 10 kall i minuttet, men
+cachingen sørger for at serveren holder seg godt under den.
 
 ## Poengsystem
 

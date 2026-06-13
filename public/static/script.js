@@ -133,6 +133,7 @@ const state = {
   pred: null, step: 0,
   msg: null, busy: false,
   ranking: null, openRow: null,
+  fixtures: null, fxIndex: null,   // kampwidget: data + hvilken kamp som vises
   admin: { tab: "spillere", players: null, results: null, draftDeadline: null, draftPhase: null },
 };
 
@@ -467,6 +468,78 @@ function stepSubmit(p, bk, thirdsOK, awardsDone) {
     Levert ${new Date(p.submittedAt).toLocaleString("no-NO")} – du kan endre fram til fristen.</div>` : ""}`;
 }
 
+/* ---- kampwidget (swipebar) øverst på resultatlista ---- */
+function fxFlag(team) {
+  if (team.id && TEAMS[team.id]) return flag(team.id);
+  if (team.crest) return `<img class="flag" alt="" loading="lazy" src="${esc(team.crest)}">`;
+  return `<span class="flag fx-ph"></span>`;
+}
+function fxName(team) {
+  if (team.id && TEAMS[team.id]) return TEAMS[team.id].n;
+  return team.name || team.tla || "?";
+}
+function fxWhen(utc) {
+  const d = new Date(utc), now = new Date();
+  const sameDay = d.toDateString() === now.toDateString();
+  const tomorrow = new Date(now); tomorrow.setDate(now.getDate() + 1);
+  const isTomorrow = d.toDateString() === tomorrow.toDateString();
+  const t = d.toLocaleTimeString("no-NO", { hour: "2-digit", minute: "2-digit" });
+  if (sameDay) return "I dag " + t;
+  if (isTomorrow) return "I morgen " + t;
+  return d.toLocaleString("no-NO", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+function fxStageLabel(m) {
+  if (m.group) return "Gruppe " + m.group;
+  const map = {
+    LAST_32: "16-delsfinale", ROUND_OF_32: "16-delsfinale",
+    LAST_16: "Åttedelsfinale", ROUND_OF_16: "Åttedelsfinale",
+    QUARTER_FINALS: "Kvartfinale", SEMI_FINALS: "Semifinale",
+    THIRD_PLACE: "Bronsefinale", FINAL: "Finale",
+  };
+  return map[m.stage] || "Sluttspill";
+}
+function fxBadge(m) {
+  if (m.status === "IN_PLAY") return `<span class="fx-badge live">● Direkte</span>`;
+  if (m.status === "PAUSED") return `<span class="fx-badge live">Pause</span>`;
+  if (m.status === "FINISHED") return `<span class="fx-badge done">Slutt</span>`;
+  if (["POSTPONED", "SUSPENDED", "CANCELLED"].includes(m.status)) return `<span class="fx-badge">Utsatt</span>`;
+  return `<span class="fx-badge next">${esc(fxWhen(m.utcDate))}</span>`;
+}
+function fixtureWidget() {
+  const fx = state.fixtures;
+  if (!fx || !fx.ok || !fx.matches.length) return ""; // skjul stille til data finnes
+  const list = fx.matches;
+  let i = state.fxIndex;
+  if (i == null || i < 0 || i >= list.length) i = (fx.featured != null ? fx.featured : 0);
+  const m = list[i];
+  const showScore = ["FINISHED", "IN_PLAY", "PAUSED"].includes(m.status) && m.score.home != null && m.score.away != null;
+  const isLive = m.status === "IN_PLAY" || m.status === "PAUSED";
+  const mid = showScore
+    ? `<div class="fx-score${isLive ? " live" : ""}">${m.score.home}<span>–</span>${m.score.away}</div>`
+    : `<div class="fx-vs">mot</div>`;
+  return `
+  <div class="card fx-card${isLive ? " islive" : ""}">
+    <div class="fx-top">
+      <span class="fx-stage">${esc(fxStageLabel(m))}</span>
+      ${fxBadge(m)}
+    </div>
+    <div class="fx-body" data-fx="swipe">
+      <button class="fx-arrow" data-act="fx-prev" ${i <= 0 ? "disabled" : ""} aria-label="Forrige">‹</button>
+      <div class="fx-match">
+        <div class="fx-team">${fxFlag(m.home)}<span class="fx-tn">${esc(fxName(m.home))}</span></div>
+        ${mid}
+        <div class="fx-team">${fxFlag(m.away)}<span class="fx-tn">${esc(fxName(m.away))}</span></div>
+      </div>
+      <button class="fx-arrow" data-act="fx-next" ${i >= list.length - 1 ? "disabled" : ""} aria-label="Neste">›</button>
+    </div>
+    <div class="fx-foot">
+      <span>‹ Resultater</span>
+      <span class="fx-count">${i + 1} / ${list.length}</span>
+      <span>Neste ›</span>
+    </div>
+  </div>`;
+}
+
 /* ---- resultatliste ---- */
 function viewRanking() {
   const r = state.ranking;
@@ -506,7 +579,7 @@ function viewRanking() {
           ${row.submitted ? "" : '<span class="badge warn">ikke levert</span>'}
           <span class="rpts">${row.total} p</span></div>${detail}`;
       }).join("") + `</div>`;
-  return banner("Resultatliste", "Poengene oppdateres når resultater legges inn.", state.role === "admin" ? "nav-admin" : state.role ? "nav-predict" : null) + body;
+  return banner("Resultatliste", "Poengene oppdateres når resultater legges inn.", state.role === "admin" ? "nav-admin" : state.role ? "nav-predict" : null) + fixtureWidget() + body;
 }
 
 function pickSummary(pred, results, det) {
@@ -815,6 +888,27 @@ async function loadRanking() {
   state.ranking = null; render();
   try { state.ranking = await api("/ranking"); }
   catch (e) { state.msg = { type: "err", text: e.message }; }
+  await loadFixtures();
+  render();
+}
+
+/* Henter kampliste til widgeten. Feiler stille – widgeten skjuler seg da bare. */
+async function loadFixtures() {
+  try {
+    const fx = await api("/fixtures");
+    state.fixtures = fx;
+    if (state.fxIndex == null && fx.ok && fx.matches.length) {
+      state.fxIndex = (fx.featured != null) ? fx.featured : 0;
+    }
+  } catch { /* hold stille */ }
+}
+
+/* Bla én kamp fram (+1 = neste/kommende) eller tilbake (-1 = resultater) */
+function stepFixture(dir) {
+  const fx = state.fixtures;
+  if (!fx || !fx.ok || !fx.matches.length) return;
+  let i = (state.fxIndex == null) ? (fx.featured != null ? fx.featured : 0) : state.fxIndex;
+  state.fxIndex = Math.max(0, Math.min(fx.matches.length - 1, i + dir));
   render();
 }
 async function loadAdmin() {
@@ -863,6 +957,32 @@ function finishBracketDrag(e) {
   bracketDrag = null;
 }
 
+/* Swipe på kampwidgeten – samme følelse som å dra i bracket/grupper.
+   Dra til høyre = neste kamp, dra til venstre = resultater (forrige). */
+let fxDrag = null;
+document.addEventListener("pointerdown", (e) => {
+  const sw = e.target.closest('[data-fx="swipe"]');
+  if (!sw || e.button !== 0) return;
+  if (e.target.closest("[data-act]")) return; // la piltastene jobbe i fred
+  fxDrag = { match: sw.querySelector(".fx-match"), startX: e.clientX, startY: e.clientY };
+  sw.setPointerCapture?.(e.pointerId);
+});
+document.addEventListener("pointermove", (e) => {
+  if (!fxDrag) return;
+  const dx = e.clientX - fxDrag.startX;
+  if (fxDrag.match) fxDrag.match.style.transform = `translateX(${Math.max(-80, Math.min(80, dx))}px)`;
+});
+function finishFxDrag(e) {
+  if (!fxDrag) return;
+  const dx = (e.clientX || fxDrag.startX) - fxDrag.startX;
+  if (fxDrag.match) fxDrag.match.style.transform = "";
+  fxDrag = null;
+  if (dx > 45) stepFixture(1);        // dra til høyre → neste kamp
+  else if (dx < -45) stepFixture(-1); // dra til venstre → resultater
+}
+document.addEventListener("pointerup", finishFxDrag);
+document.addEventListener("pointercancel", finishFxDrag);
+
 document.addEventListener("click", async (e) => {
   const el = e.target.closest("[data-act]");
   if (!el) return;
@@ -904,6 +1024,8 @@ document.addEventListener("click", async (e) => {
     state.openRow = state.openRow === i ? null : i;
     return render();
   }
+  if (act === "fx-prev") { stepFixture(-1); return; }
+  if (act === "fx-next") { stepFixture(1); return; }
 
   /* admin */
   if (act === "admin-tab") { a.tab = el.dataset.k; state.msg = null; return render(); }
@@ -1074,3 +1196,13 @@ setInterval(async () => {
     render();
   } catch { /* stille – prøver igjen om 20 sek */ }
 }, 20000);
+
+/* Oppdater resultatlista og kampwidgeten jevnlig (hvert 30. sek) mens man ser på
+   den – så scorer og poeng tikker inn av seg selv under kampene. Hopper over mens
+   man drar i widgeten eller når fanen ligger i bakgrunnen. */
+setInterval(async () => {
+  if (state.view !== "ranking" || document.visibilityState !== "visible" || fxDrag) return;
+  try { state.ranking = await api("/ranking"); } catch { /* behold forrige */ }
+  await loadFixtures();
+  if (state.view === "ranking" && !fxDrag) render();
+}, 30000);
