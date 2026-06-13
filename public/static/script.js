@@ -1053,8 +1053,8 @@ function finishFxDrag(e) {
   const dx = (e.clientX || fxDrag.startX) - fxDrag.startX;
   if (fxDrag.match) fxDrag.match.style.transform = "";
   fxDrag = null;
-  if (dx > 45) stepFixture(1);        // dra til høyre → neste kamp
-  else if (dx < -45) stepFixture(-1); // dra til venstre → resultater
+  if (dx > 45) stepFixture(-1);       // dra til høyre → forrige (resultater)
+  else if (dx < -45) stepFixture(1);  // dra til venstre → neste kamp (som et bildegalleri)
 }
 document.addEventListener("pointerup", finishFxDrag);
 document.addEventListener("pointercancel", finishFxDrag);
