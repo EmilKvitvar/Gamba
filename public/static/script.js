@@ -353,8 +353,8 @@ function stepGroups(p) {
     GROUPS.map((g) => groupCard("Gruppe " + g, p.groups[g], "move", g)).join("") +
     `<button class="btn full" data-act="step" data-i="1">Neste: velg 3.-plasser →</button>`;
 }
-function groupCard(title, order, act, g) {
-  return `<div class="card"><div class="eyebrow">${title}</div>` +
+function groupCard(title, order, act, g, headerExtra) {
+  return `<div class="card"><div class="row between"><div class="eyebrow">${title}</div>${headerExtra || ""}</div>` +
     order.map((t, i) => `
       <div class="teamrow">
         <span class="pos${i < 2 ? " q" : i === 2 ? " t" : ""}">${i + 1}</span>
@@ -807,19 +807,16 @@ function adminResults(a) {
   const lockedG = (state.meta && state.meta.lockedGroups) || [];
   const groupsHtml = `<div class="note" style="margin:8px 0">Aktiver hver gruppe når de første kampene i den
       er spilt – poeng telles bare for aktiverte grupper. Vanligvis oppdateres rekkefølgen automatisk fra API-et.
-      Vil du styre en gruppe selv (f.eks. ved likt på fair play), trykk «Styr manuelt» – da fryses rekkefølgen,
-      sync hopper over gruppen, og endringene dine lagres automatisk.</div>
+      Bryteren oppe i hvert gruppekort styrer dette: «🔓 Auto» følger API-et, «🔒 Manuell» fryser rekkefølgen og lar
+      deg styre den selv (f.eks. ved likt på fair play) – endringene dine lagres da automatisk.</div>
     ${activeG.length < 12 ? `<button class="btn sec" data-act="res-activate" style="margin-bottom:8px">Aktiver alle gruppene (${12 - activeG.length} gjenstår)</button>` : ""}
     ${GROUPS.map((g) => {
     if (!rg[g]) return `<div class="teamrow"><span class="tname">Gruppe ${g}</span>
             <button class="btn sec" data-act="res-activate-one" data-g="${g}" style="padding:8px 14px">Aktiver</button></div>`;
     const isLocked = lockedG.includes(g);
-    return groupCard("Gruppe " + g + (isLocked ? " 🔒" : ""), rg[g], "res-move", g) +
-      `<div class="row" style="gap:8px;margin:-4px 0 12px;flex-wrap:wrap">
-        <button class="btn ${isLocked ? "" : "ghost"}" data-act="group-lock" data-g="${g}" style="font-size:12.5px;padding:7px 12px">
-          ${isLocked ? "🔒 Styres manuelt – følg API igjen" : "🔓 Styr manuelt (hopp over sync)"}</button>
-        <button class="btn ghost" data-act="res-deactivate-one" data-g="${g}" style="font-size:12.5px;padding:7px 12px">Skru av gruppe ${g}</button>
-      </div>`;
+    const lockBtn = `<button class="btn ${isLocked ? "" : "ghost"}" data-act="group-lock" data-g="${g}" style="font-size:11.5px;padding:5px 11px;font-weight:700">${isLocked ? "🔒 Manuell" : "🔓 Auto"}</button>`;
+    return groupCard("Gruppe " + g, rg[g], "res-move", g, lockBtn) +
+      `<button class="btn ghost" data-act="res-deactivate-one" data-g="${g}" style="margin:-4px 0 12px;font-size:12px;padding:6px 12px">Skru av gruppe ${g}</button>`;
   }).join("")}`;
 
   const thirdsHtml = !activeG.length ? "" : `<div class="card">

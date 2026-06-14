@@ -1,113 +1,65 @@
-# 🏆 VM-tippet 2026
+# VM-tippet 2026
 
-Tippekonkurranse for VM i fotball 2026 – lag din egen liga med venner!
+Tippekonkurranse for fotball-VM 2026. Spillere logger inn med en kode og tipper
+gruppespill, treere som går videre, hele sluttspilltreet (inkl. bronsefinale) og
+priser. Etter fristen går siden over til en resultatliste med poeng. Admin legger
+inn resultater manuelt eller henter dem automatisk fra football-data.org.
 
-- Spillere logger inn med en kode, sorterer gruppene, velger 8 treere,
-  fyller ut hele sluttspilltreet (inkl. bronsefinalen) og tipper priser.
-- Etter fristen blir siden en live resultatliste.
-- Admin legger inn resultater manuelt, eller henter dem automatisk fra football-data.org.
+## Teknisk
 
-## Mappestruktur
+Node.js (18+) med Express. Ingen database – all data ligger i én JSON-fil.
+Frontend er ren HTML/CSS/JS uten byggesteg.
 
 ```
 vm-tippet/
-├── server.js          # Node.js-server med API (Express)
+├── server.js              # server + API
 ├── package.json
-├── data/              # lages automatisk – her bor db.json (alle tips og resultater)
-└── public/            # statiske filer som serveren leverer
+├── data/                  # db.json (tips + resultater); daterte backups i data/backups/
+└── public/
     ├── index.html
     └── static/
         ├── style.css
         └── script.js
 ```
 
-## 1 · Kjør lokalt (5 min)
+## Kjøring
 
-1. Installer [Node.js LTS](https://nodejs.org) (versjon 18 eller nyere).
-2. Åpne en terminal i denne mappen og kjør:
-   ```bash
-   npm install
-   npm start
-   ```
-3. Første gang printes admin-koden i terminalen:
-   ```
-   Ny liga opprettet! Admin-kode: XXXXXX
-   ```
-   **Skriv den ned.** (Du kan også bestemme den selv: `ADMIN_CODE=MINKODE npm start`)
-4. Åpne http://localhost:3000 – logg inn med admin-koden og legg til spillere
-   under fanen **Spillere**. Hver spiller får en 6-tegns kode du sender til dem.
+```
+npm install
+npm start
+```
 
-> Lokalt funker bare på din maskin. For at vennene dine skal nå siden må den hostes – se under.
+Serveren lytter på port 3000 (eller `PORT`). Admin-koden skrives ut i terminalen
+ved første oppstart hvis `ADMIN_CODE` ikke er satt.
 
-## 2 · Legg prosjektet på GitHub
+## Miljøvariabler
 
-1. Lag en konto på [github.com](https://github.com) og opprett et nytt repository, f.eks. `vm-tippet`.
-2. I prosjektmappen:
-   ```bash
-   git init
-   git add .
-   git commit -m "VM-tippet 2026"
-   git branch -M main
-   git remote add origin https://github.com/DITTBRUKERNAVN/vm-tippet.git
-   git push -u origin main
-   ```
-3. Lag en `.gitignore` med innholdet under, så du ikke laster opp data og avhengigheter:
-   ```
-   node_modules/
-   data/
-   ```
+| Variabel | Beskrivelse |
+|---|---|
+| `ADMIN_CODE` | Admin-kode. Genereres og skrives ut hvis den ikke settes. |
+| `DATA_DIR` | Mappe der `db.json` lagres. Standard `./data`. |
+| `PORT` | Port. Standard 3000. |
+| `FOOTBALL_DATA_TOKEN` | Nøkkel fra football-data.org for automatiske resultater. Valgfri. |
 
-## 3 · Host på Render (gratis å starte)
+## Resultater fra football-data.org
 
-[Render](https://render.com) kjører Node-servere rett fra GitHub og gir deg gratis HTTPS.
+Med `FOOTBALL_DATA_TOKEN` satt henter serveren resultater automatisk – ofte mens en
+kamp pågår (~90 sek), ellers hver halvtime. Gruppetabeller regnes ut fra kampene,
+inkludert pågående kamper, med innbyrdes oppgjør som skille. Fair play (kort) finnes
+ikke på gratisnivået; ved helt likt brukes en fast rekkefølge. Hver gruppe kan settes
+til «Manuell» i admin → Resultater, som fryser rekkefølgen og hopper over sync.
 
-1. Lag konto på render.com og koble til GitHub-kontoen din.
-2. **New → Web Service** → velg `vm-tippet`-repoet.
-3. Innstillinger:
-   - **Build command:** `npm install`
-   - **Start command:** `npm start`
-4. Under **Environment** legger du til:
-   - `ADMIN_CODE` = en hemmelig kode du velger selv
-   - `DATA_DIR` = `/data`
-   - (valgfritt) `FOOTBALL_DATA_TOKEN` = nøkkelen din fra football-data.org (se under)
-5. **Viktig – lagring:** Renders gratisnivå har *flyktig* disk, dvs. at `db.json`
-   nullstilles ved hver deploy/omstart. Legg derfor til en **Disk**
-   (Settings → Disks → Add Disk, 1 GB holder lenge) med **mount path `/data`**.
-   Disken koster noen kroner i måneden, men da er alle tipsene trygge.
-   Alternativ uten kostnad: [Railway](https://railway.app) med et "Volume"
-   montert på `/data` (gratiskreditter holder fint til en vennegjeng).
-6. Trykk **Deploy**. Etter et minutt får du en adresse som
-   `https://vm-tippet.onrender.com` – den sender du til gjengen. 🎉
+Klientene snakker bare med egen server (`/api/...`), aldri direkte med football-data.
+Svar caches, så gratisgrensen på ca. 10 kall/min overholdes. Toppscorerliste hentes
+også (gratis). Resultater er noe forsinket på gratisnivået.
 
-> Gratisnivået "sovner" etter 15 min uten besøk; første besøk etterpå tar ~30 sek.
-> Helt OK for en tippeliga.
+## Datalagring og backup
 
-## 4 · Automatiske resultater (football-data.org)
-
-1. Registrer deg gratis på [football-data.org](https://www.football-data.org/) og hent API-nøkkelen din.
-2. Sett den som miljøvariabel `FOOTBALL_DATA_TOKEN` (lokalt eller på Render). **Ikke** legg nøkkelen
-   i koden eller i git – den skal bare ligge som miljøvariabel på serveren.
-3. I adminpanelet → **Resultater** → trykk **«Hent resultater automatisk»**.
-   Serveren henter da gruppetabellene og alle ferdigspilte sluttspillkamper for VM
-   og fyller inn resultatene. Du kan alltid justere manuelt etterpå og trykke
-   **Lagre resultater**.
-
-### Automatisk oppdatering + kampwidget
-
-Når `FOOTBALL_DATA_TOKEN` er satt skjer to ting av seg selv:
-
-- **Auto-sync:** serveren henter resultater jevnlig på egen hånd – ofte (hvert ~90. sek) mens
-  en kamp pågår, og som et sikkerhetsnett en gang i halvtimen ellers. Poengene oppdateres
-  altså uten at du trenger å trykke på noe under kampene.
-- **Kampwidget:** øverst på resultatlista vises den kampen som er live (eller den neste).
-  Dra til høyre (eller pil ►) for neste kamp, til venstre (eller pil ◄) for ferdigspilte
-  resultater. Den oppdaterer seg selv hvert 30. sekund.
-
-Klientene snakker bare med din egen server (`/api/fixtures`), aldri direkte med
-football-data – og alle svar caches, så rategrensen på ca. 10 kall/min holder med god margin.
-
-Gratisnivået hos football-data har altså en grense på ca. 10 kall i minuttet, men
-cachingen sørger for at serveren holder seg godt under den.
+`db.json` ligger i `DATA_DIR`. Serveren skriver en sikkerhetskopi ved hver lagring og
+én datert kopi per dag i `data/backups/` (de 7 nyeste beholdes). På en plattform med
+flyktig disk (f.eks. Render uten egen Disk) forsvinner disse ved redeploy – ta da
+«Eksporter tips» fra admin før deploy. En persistent disk montert på `DATA_DIR` gjør
+lagringen varig.
 
 ## Poengsystem
 
@@ -116,7 +68,7 @@ cachingen sørger for at serveren holder seg godt under den.
 | Riktig plassering i gruppen (per lag) | 2 |
 | Riktig lag i topp 2, men feil rekkefølge | 1 |
 | Riktig treer som går videre | 1 |
-| Lag du sendte til åttedelsfinalen som kom dit | 2 |
+| Lag sendt til åttedelsfinalen som kom dit | 2 |
 | … til kvartfinalen | 4 |
 | … til semifinalen | 6 |
 | … til finalen | 8 |
@@ -124,17 +76,11 @@ cachingen sørger for at serveren holder seg godt under den.
 | Riktig vinner av bronsefinalen | 4 |
 | Riktig toppscorer / Golden Glove / turneringens spiller / unge spiller | 5 hver |
 
-Vil du endre vektingen? Alt ligger i `PTS`-objektet øverst i `server.js`
-(og teksten i adminpanelet i `public/js/app.js`).
+Vektingen ligger i `PTS`-objektet øverst i `server.js`.
 
-## Verdt å vite
+## Merknader
 
-- **Kodene er passord.** Alle som har en spillers kode kan endre tipset deres,
-  og admin-koden gir full kontroll – del dem privat.
-- Tipsene til andre er skjult i appen fram til fristen, og serveren sender dem
-  ikke ut før da.
-- Fristen står som 11. juni 2026 kl. 09:00 norsk tid, og kan endres i
-  adminpanelet under **Innstillinger**.
-- Flaggene hentes fra [flagcdn.com](https://flagcdn.com). Vil du være helt
-  selvforsynt kan du laste ned flaggene til `public/flags/` og bytte URL-en i
-  `flag()`-funksjonen i `app.js`.
+- Koder fungerer som passord; admin-koden gir full kontroll. Del dem privat.
+- Andres tips er skjult i appen til fristen, og sendes ikke fra serveren før da.
+- Frist og fase styres i admin under Innstillinger.
+- Flagg hentes fra flagcdn.com.
