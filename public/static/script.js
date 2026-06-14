@@ -134,6 +134,7 @@ const state = {
   msg: null, busy: false,
   ranking: null, openRow: null,
   fixtures: null, fxIndex: null, fxDetail: {}, fxManual: false,   // kampwidget: data, valgt kamp, detaljer, om bruker selv har bladd
+  scorers: null, showScorers: false,   // toppscorerliste + om den er utvidet
   admin: { tab: "spillere", players: null, results: null, draftDeadline: null, draftPhase: null, draftNotice: null },
 };
 
@@ -566,6 +567,29 @@ function fixtureWidget() {
   </div>`;
 }
 
+/* ---- toppscorerliste (sammenleggbart kort) ---- */
+function scorerCard() {
+  const s = state.scorers;
+  if (!s || !s.ok || !s.scorers.length) return "";
+  const list = s.scorers;
+  const open = state.showScorers;
+  const lead = list[0];
+  return `<div class="card scorer-card">
+    <div class="scorer-head" data-act="toggle-scorers">
+      <span class="eyebrow" style="margin:0">⚽ Toppscorere</span>
+      ${open ? "" : `<span class="scorer-lead">${esc(lead.name)} · ${lead.goals} mål</span>`}
+      <span class="rank-caret${open ? " open" : ""}" aria-hidden="true">›</span>
+    </div>
+    ${open ? `<div class="scorer-list">${list.map((p, i) => `
+      <div class="scorer-row">
+        <span class="scorer-rank">${i + 1}</span>
+        ${p.team && TEAMS[p.team] ? flag(p.team) : `<span class="flag fx-ph"></span>`}
+        <span class="scorer-name">${esc(p.name)}</span>
+        <span class="scorer-goals">${p.goals} mål</span>
+      </div>`).join("")}</div>` : ""}
+  </div>`;
+}
+
 /* ---- resultatliste ---- */
 function viewRanking() {
   const r = state.ranking;
@@ -608,7 +632,7 @@ function viewRanking() {
           <span class="rpts">${row.total} p</span>
           <span class="rank-caret${open ? " open" : ""}" aria-hidden="true">›</span></div>${detail}`;
       }).join("") + `</div>`;
-  return banner("Resultatliste", "Poengene oppdateres når resultater legges inn.", state.role === "admin" ? "nav-admin" : state.role ? "nav-predict" : null) + fixtureWidget() + body;
+  return banner("Resultatliste", "Poengene oppdateres når resultater legges inn.", state.role === "admin" ? "nav-admin" : state.role ? "nav-predict" : null) + fixtureWidget() + scorerCard() + body;
 }
 
 function pickSummary(pred, results, det) {
@@ -945,6 +969,7 @@ async function loadRanking() {
   try { state.ranking = await api("/ranking"); }
   catch (e) { state.msg = { type: "err", text: e.message }; }
   await loadFixtures();
+  await loadScorers();
   render();
   ensureMatchDetail(currentFixture());
 }
@@ -961,7 +986,10 @@ async function loadFixtures() {
   } catch { /* hold stille */ }
 }
 
-/* Hvilken kamp vises i widgeten akkurat nå */
+/* Henter toppscorerlista. Feiler stille – kortet skjuler seg da bare. */
+async function loadScorers() {
+  try { state.scorers = await api("/scorers"); } catch { /* hold stille */ }
+}
 function currentFixture() {
   const fx = state.fixtures;
   if (!fx || !fx.ok || !fx.matches.length) return null;
@@ -1108,6 +1136,7 @@ document.addEventListener("click", async (e) => {
   }
   if (act === "fx-prev") { stepFixture(-1); return; }
   if (act === "fx-next") { stepFixture(1); return; }
+  if (act === "toggle-scorers") { state.showScorers = !state.showScorers; return render(); }
 
   /* admin */
   if (act === "admin-tab") { a.tab = el.dataset.k; state.msg = null; return render(); }
@@ -1324,6 +1353,7 @@ setInterval(async () => {
   try { state.meta = await api("/meta"); } catch { /* behold forrige */ }
   try { state.ranking = await api("/ranking"); } catch { /* behold forrige */ }
   await loadFixtures();
+  await loadScorers();
   if (state.view === "ranking" && !fxDrag) render();
   ensureMatchDetail(currentFixture());
 }, 30000);

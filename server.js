@@ -145,6 +145,24 @@ function saveDb() {
   const data = JSON.stringify(db, null, 2);
   fs.writeFileSync(BACKUP_FILE, data);
   writeJsonFile(DB_FILE, db);
+  dailyBackup(data);
+}
+/* Skriver én datert kopi per dag (db.YYYY-MM-DD.json) og beholder de siste 7.
+   NB: hvis serveren kjører uten en varig disk, forsvinner også disse ved redeploy –
+   ta derfor en manuell «Eksporter tips» innimellom som ekstra sikkerhet. */
+let lastBackupDay = null;
+function dailyBackup(data) {
+  const day = new Date().toISOString().slice(0, 10);
+  if (day === lastBackupDay) return;
+  try {
+    const dir = path.join(DATA_DIR, "backups");
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, `db.${day}.json`), data);
+    lastBackupDay = day;
+    // behold kun de 7 nyeste
+    const files = fs.readdirSync(dir).filter((f) => f.startsWith("db.") && f.endsWith(".json")).sort();
+    while (files.length > 7) fs.unlinkSync(path.join(dir, files.shift()));
+  } catch (e) { /* backup er «best effort» – ikke stopp lagring om det feiler */ }
 }
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -536,7 +554,7 @@ function tlaToId(team) {
 }
 
 /* ---- Cache (i minnet) ---- */
-const fdCache = { matches: null, matchesAt: 0, standings: null, standingsAt: 0 };
+const fdCache = { matches: null, matchesAt: 0, standings: null, standingsAt: 0, scorers: null, scorersAt: 0 };
 const FD_MIN_GAP = 20000;          // aldri to kall tettere enn 20 sek
 const FD_TTL_LIVE = 30000;         // 30 sek mens en kamp pågår
 const FD_TTL_IDLE = 300000;        // 5 min ellers
@@ -564,6 +582,14 @@ async function getStandings(force) {
   fdCache.standings = data.standings || [];
   fdCache.standingsAt = Date.now();
   return fdCache.standings;
+}
+async function getScorers(force) {
+  const age = Date.now() - fdCache.scorersAt;
+  if (fdCache.scorers && !force && age < 300000) return fdCache.scorers; // 5 min cache
+  const data = await fdGet("/scorers?limit=20");
+  fdCache.scorers = data.scorers || [];
+  fdCache.scorersAt = Date.now();
+  return fdCache.scorers;
 }
 
 /* ---- Normalisering til widgeten ---- */
@@ -761,6 +787,33 @@ app.get("/api/fixtures", async (req, res) => {
   }
 });
 
+// Offentlig: toppscorerliste for VM (gratis hos football-data)
+app.get("/api/scorers", async (req, res) => {
+  if (!fdToken()) return res.json({ ok: false, reason: "no-token", scorers: [] });
+  try {
+    const raw = await getScorers(false);
+    const scorers = raw.map((s) => ({
+      name: (s.player && s.player.name) || "?",
+      team: tlaToId(s.team),
+      teamName: (s.team && (s.team.tla || s.team.shortName || s.team.name)) || "",
+      goals: s.goals != null ? s.goals : 0,
+      penalties: s.penalties != null ? s.penalties : null,
+      assists: s.assists != null ? s.assists : null,
+    })).filter((s) => s.goals > 0);
+    res.json({ ok: true, scorers, fetchedAt: fdCache.scorersAt });
+  } catch (e) {
+    if (fdCache.scorers) {
+      const scorers = fdCache.scorers.map((s) => ({
+        name: (s.player && s.player.name) || "?", team: tlaToId(s.team),
+        teamName: (s.team && (s.team.tla || s.team.shortName || s.team.name)) || "",
+        goals: s.goals || 0, penalties: s.penalties ?? null, assists: s.assists ?? null,
+      })).filter((s) => s.goals > 0);
+      return res.json({ ok: true, stale: true, scorers, fetchedAt: fdCache.scorersAt });
+    }
+    res.json({ ok: false, reason: "error", error: e.message, scorers: [] });
+  }
+});
+
 // Admin: manuell henting (henter ferskt, uavhengig av cache)
 app.post("/api/admin/sync", requireAuth, requireAdmin, async (req, res) => {
   if (!fdToken()) return res.status(400).json({ error: "FOOTBALL_DATA_TOKEN er ikke satt på serveren." });
@@ -832,7 +885,7 @@ async function autoTick() {
   } catch (e) { /* stille – prøver igjen neste minutt */ }
 }
 setInterval(autoTick, 60000);
-if (fdToken()) getMatches(false).catch(() => { }); // varm opp cachen ved oppstart
+if (fdToken()) getMatches(false).catch(() => {}); // varm opp cachen ved oppstart
 
 loadDb();
 app.listen(PORT, () => console.log(`VM-tippet kjører på http://localhost:${PORT}`));
