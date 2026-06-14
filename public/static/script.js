@@ -783,7 +783,8 @@ function adminResults(a) {
   const lockedG = (state.meta && state.meta.lockedGroups) || [];
   const groupsHtml = `<div class="note" style="margin:8px 0">Aktiver hver gruppe når de første kampene i den
       er spilt – poeng telles bare for aktiverte grupper. Vanligvis oppdateres rekkefølgen automatisk fra API-et.
-      Vil du styre en gruppe selv (f.eks. ved likt på fair play), huk av «Styr manuelt» – da hopper sync over den.</div>
+      Vil du styre en gruppe selv (f.eks. ved likt på fair play), trykk «Styr manuelt» – da fryses rekkefølgen,
+      sync hopper over gruppen, og endringene dine lagres automatisk.</div>
     ${activeG.length < 12 ? `<button class="btn sec" data-act="res-activate" style="margin-bottom:8px">Aktiver alle gruppene (${12 - activeG.length} gjenstår)</button>` : ""}
     ${GROUPS.map((g) => {
     if (!rg[g]) return `<div class="teamrow"><span class="tname">Gruppe ${g}</span>
@@ -1165,7 +1166,13 @@ document.addEventListener("click", async (e) => {
     [o[+i], o[j]] = [o[j], o[+i]];
     a.results.groups[g] = o;
     a.results.thirds = (a.results.thirds || []).filter((t) => o[2] === t || TEAMS[t].g !== g);
-    return render();
+    render();
+    // låst gruppe styres manuelt → lagre rekkefølgen med en gang
+    if ((state.meta?.lockedGroups || []).includes(g)) {
+      try { await api("/admin/results", "PUT", { results: a.results }); }
+      catch (err) { state.msg = { type: "err", text: err.message }; render(); }
+    }
+    return;
   }
   if (act === "res-third") {
     const t = el.dataset.t, r = a.results;
@@ -1230,11 +1237,12 @@ document.addEventListener("click", async (e) => {
   }
   if (act === "group-lock") {
     const g = el.dataset.g;
-    const nowLocked = !((state.meta.lockedGroups || []).includes(g));
+    const nowLocked = !((state.meta?.lockedGroups || []).includes(g));
     try {
+      if (nowLocked) await api("/admin/results", "PUT", { results: a.results }); // frys nåværende rekkefølge
       const r = await api("/admin/group-lock", "PUT", { group: g, locked: nowLocked });
       state.meta.lockedGroups = r.lockedGroups || [];
-      state.msg = { type: "ok", text: nowLocked ? `Gruppe ${g} styres nå manuelt – sync hopper over den.` : `Gruppe ${g} følger API-et igjen.` };
+      state.msg = { type: "ok", text: nowLocked ? `Gruppe ${g} styres nå manuelt – sync rører den ikke, og endringer lagres automatisk.` : `Gruppe ${g} følger API-et igjen.` };
     } catch (err) { state.msg = { type: "err", text: err.message }; }
     return render();
   }
