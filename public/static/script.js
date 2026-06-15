@@ -229,11 +229,42 @@ function resolveBracket(pred) {
 
 /* ---------------- Render ---------------- */
 /* Persontilpasset farge: hele siden tar fargen til laget DU har tippet som
-   verdensmester (for de største landene). Ikke logget inn → standard navy. */
+   verdensmester. De fire lagene folk faktisk har tippet på (Frankrike, Spania,
+   Norge, Portugal) har egne, kraftige temaer med flagg-stripe og aksentfarge.
+   Andre store land får en automatisk utregnet palett. Ikke logget inn → navy. */
+const THEME_FULL = {
+  fra: {
+    "--bg": "#10204f", "--bg-glow": "#1d3f93", "--bg-deep": "#0a1430",
+    "--card": "#16285e", "--surface": "#1d326e", "--surface2": "#284080", "--line": "#2f4a93",
+    "--green": "#ef4135", "--green-dk": "#d8311f", "--green-soft": "rgba(239,65,53,0.22)", "--accent-ink": "#fff",
+    "--banner-a": "#1d3f93", "--banner-b": "#132a66",
+    "--flag-stripe": "linear-gradient(90deg,#0055A4 0 33.3%,#ffffff 33.3% 66.6%,#ef4135 66.6% 100%)",
+  },
+  esp: {
+    "--bg": "#2e0d12", "--bg-glow": "#5c1620", "--bg-deep": "#1e0810",
+    "--card": "#3a1016", "--surface": "#46141b", "--surface2": "#551a22", "--line": "#5e2630",
+    "--green": "#f4c20d", "--green-dk": "#d9aa00", "--green-soft": "rgba(244,194,13,0.22)", "--accent-ink": "#4a3500",
+    "--banner-a": "#a3182a", "--banner-b": "#5c1620",
+    "--flag-stripe": "linear-gradient(90deg,#aa151b 0 30%,#f1bf00 30% 70%,#aa151b 70% 100%)",
+  },
+  nor: {
+    "--bg": "#2e0d14", "--bg-glow": "#5c1626", "--bg-deep": "#1e0810",
+    "--card": "#3a1019", "--surface": "#46141f", "--surface2": "#551a27", "--line": "#5e2633",
+    "--green": "#3b6bd6", "--green-dk": "#2f56c0", "--green-soft": "rgba(59,107,214,0.22)", "--accent-ink": "#fff",
+    "--banner-a": "#a30f2a", "--banner-b": "#5c1626",
+    "--flag-stripe": "linear-gradient(90deg,#ba0c2f 0 33.3%,#ffffff 33.3% 66.6%,#00205b 66.6% 100%)",
+  },
+  por: {
+    "--bg": "#2a0d10", "--bg-glow": "#521a1f", "--bg-deep": "#1c080c",
+    "--card": "#361016", "--surface": "#42141b", "--surface2": "#511a22", "--line": "#5a2530",
+    "--green": "#1a8f4f", "--green-dk": "#15793f", "--green-soft": "rgba(26,143,79,0.22)", "--accent-ink": "#fff",
+    "--banner-a": "#006847", "--banner-b": "#0a3a26",
+    "--flag-stripe": "linear-gradient(90deg,#006847 0 40%,#c8102e 40% 100%)",
+  },
+};
 const TEAM_THEME = {
-  bra: "#1faa52", arg: "#5aa9e6", fra: "#3563d6", esp: "#e23b4e",
-  eng: "#e0394b", ger: "#cf2b39", por: "#d8243a", ned: "#f47b20",
-  bel: "#e6b32e", nor: "#e23b4e", usa: "#3563d6", mex: "#1faa52",
+  bra: "#1faa52", arg: "#5aa9e6", eng: "#e0394b", ger: "#cf2b39",
+  ned: "#f47b20", bel: "#e6b32e", usa: "#3563d6", mex: "#1faa52",
   uru: "#5aa9e6", cro: "#e0394b", mar: "#c8313c", col: "#e8b94a",
   sen: "#1faa52", jpn: "#3563d6", sui: "#e23b4e",
 };
@@ -247,24 +278,23 @@ function mix(a, b, wb) {
   const c = (sh) => Math.round(((pa >> sh & 255) * (1 - wb)) + ((pb >> sh & 255) * wb));
   return "#" + [c(16), c(8), c(0)].map((x) => x.toString(16).padStart(2, "0")).join("");
 }
+const THEME_VARS = ["--green", "--green-dk", "--green-soft", "--accent-ink", "--bg", "--bg-glow",
+  "--bg-deep", "--card", "--surface", "--surface2", "--line", "--banner-a", "--banner-b", "--flag-stripe"];
 function applyTheme(teamId) {
   const root = document.documentElement;
-  const p = teamId && TEAM_THEME[teamId];
-  const vars = ["--green", "--green-dk", "--green-soft", "--bg", "--bg-glow", "--bg-deep",
-    "--card", "--surface", "--surface2", "--line", "--banner-a", "--banner-b"];
-  if (!p) { vars.forEach((v) => root.style.removeProperty(v)); return; }
+  const reset = () => THEME_VARS.forEach((v) => root.style.removeProperty(v));
+  if (!teamId) return reset();
+  const full = THEME_FULL[teamId];
+  if (full) { reset(); for (const k in full) root.style.setProperty(k, full[k]); return; }
+  const p = TEAM_THEME[teamId];
+  if (!p) return reset();
   const black = "#0a0e1a";
+  reset();
   const set = (v, val) => root.style.setProperty(v, val);
-  set("--green", p); set("--green-dk", p); set("--green-soft", hexA(p, 0.22));
-  set("--bg", mix(p, black, 0.87));
-  set("--bg-glow", mix(p, black, 0.62));
-  set("--bg-deep", mix(p, "#05070d", 0.9));
-  set("--card", mix(p, black, 0.83));
-  set("--surface", mix(p, black, 0.78));
-  set("--surface2", mix(p, black, 0.72));
-  set("--line", mix(p, "#2a3050", 0.5));
-  set("--banner-a", mix(p, black, 0.55));
-  set("--banner-b", mix(p, black, 0.74));
+  set("--green", p); set("--green-dk", p); set("--green-soft", hexA(p, 0.22)); set("--accent-ink", "#fff");
+  set("--bg", mix(p, black, 0.87)); set("--bg-glow", mix(p, black, 0.62)); set("--bg-deep", mix(p, "#05070d", 0.9));
+  set("--card", mix(p, black, 0.83)); set("--surface", mix(p, black, 0.78)); set("--surface2", mix(p, black, 0.72));
+  set("--line", mix(p, "#2a3050", 0.5)); set("--banner-a", mix(p, black, 0.55)); set("--banner-b", mix(p, black, 0.74));
 }
 
 function render() {
@@ -586,8 +616,10 @@ function fixtureWidget() {
   <div class="card fx-card${isLive ? " islive" : ""}">
     <div class="fx-top">
       <span class="fx-stage">${esc(fxStageLabel(m))}</span>
-      ${m.channel ? `<span class="fx-chan ${m.channel === "NRK" ? "nrk" : "tv2"}">${m.channel}</span>` : ""}
-      ${fxBadge(m, minute)}
+      <span class="fx-top-right">
+        ${m.channel ? `<span class="fx-chan ${m.channel === "NRK" ? "nrk" : "tv2"}">${m.channel}</span>` : ""}
+        ${fxBadge(m, minute)}
+      </span>
     </div>
     <div class="fx-body" data-fx="swipe">
       <button class="fx-arrow" data-act="fx-prev" ${i <= 0 ? "disabled" : ""} aria-label="Forrige">‹</button>

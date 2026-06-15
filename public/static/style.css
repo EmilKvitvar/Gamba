@@ -1057,9 +1057,10 @@ h1.title { text-transform: uppercase; letter-spacing: 0; }
 .fx-team .flag { width: 30px; height: 22px; }
 .fx-ph { background: #e7e9e4; }
 .fx-tn {
-  font-weight: 700; font-size: 14px; min-width: 0;
+  flex: 1; font-weight: 700; font-size: 14px; min-width: 0; text-align: right;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+.fx-team:last-child .fx-tn { text-align: left; }
 .fx-score {
   flex: none; font-size: 22px; font-weight: 800; color: var(--green-dk);
   display: flex; align-items: center; gap: 5px;
@@ -1170,7 +1171,7 @@ body {
 .banner::before {
   content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; width: auto;
   transform: none; border-radius: 0; z-index: 3;
-  background: linear-gradient(90deg, #e0344b 0 33.3%, #2bbf6a 33.3% 66.6%, #2f6bff 66.6% 100%);
+  background: var(--flag-stripe, linear-gradient(90deg, #e0344b 0 33.3%, #2bbf6a 33.3% 66.6%, #2f6bff 66.6% 100%));
 }
 .banner::after { display: none; }
 .banner .eyebrow { color: #aab4e0; }
@@ -1258,6 +1259,7 @@ body {
 .fx-chan.nrk { color: #9db4ff; }
 .fx-chan.tv2 { background: rgba(239,90,111,0.20); color: #ff9aa8; }
 .fx-top { gap: 7px; }
+.fx-top-right { display: flex; align-items: center; gap: 7px; }
 .fx-chan-admin {
   display: flex; align-items: center; gap: 6px; margin-top: 10px;
   padding-top: 8px; border-top: 1px dashed var(--line);
@@ -1268,3 +1270,7 @@ body {
   border-radius: 7px; padding: 4px 10px; font-size: 11.5px; font-weight: 700; cursor: pointer;
 }
 .fx-chbtn.on { background: var(--green); border-color: var(--green); color: #fff; }
+
+/* aksent-tekst: hvit som standard, men mørk når aksenten er lys (Spania = gull) */
+.btn:not(.ghost):not(.sec) { color: var(--accent-ink, #fff); }
+.tab.on, .fx-chbtn.on { color: var(--accent-ink, #fff); }
