@@ -130,6 +130,7 @@ function loadDb() {
       phase: "auto", // auto | predict | live
       notice: "", // kunngjøring som vises som rød boks på toppen for alle
       lockedGroups: [], // grupper admin styrer manuelt – sync hopper over disse
+      channelOverrides: {}, // matchId -> "NRK"/"TV2" (overstyrer den automatiske kanalen)
       results: { groups: null, thirds: [], stages: { r16: [], qf: [], sf: [], fin: [], win: [] }, bronze: null, awards: {} },
     },
     players: [],
@@ -360,7 +361,9 @@ app.post("/api/login", (req, res) => {
   if (code === db.meta.adminCode) return res.json({ role: "admin", name: "Admin", ...publicMeta() });
   const p = db.players.find((x) => x.code === code);
   if (!p) return res.status(401).json({ error: "Fant ingen spiller med den koden." });
-  res.json({ role: "player", name: p.name, ...publicMeta() });
+  const pred = db.preds[code];
+  const champion = (pred && pred.ko && pred.ko[FINAL_ID]) || null;
+  res.json({ role: "player", name: p.name, champion, ...publicMeta() });
 });
 
 app.get("/api/prediction", requireAuth, (req, res) => {
@@ -515,6 +518,18 @@ app.put("/api/admin/group-lock", requireAuth, requireAdmin, (req, res) => {
   res.json({ ok: true, ...publicMeta() });
 });
 
+/* Overstyr TV-kanal for én kamp. Tom/"auto" = tilbake til automatisk. */
+app.put("/api/admin/channel", requireAuth, requireAdmin, (req, res) => {
+  const id = String((req.body && req.body.matchId) || "").replace(/[^0-9]/g, "");
+  const ch = String((req.body && req.body.channel) || "").toUpperCase();
+  if (!id) return res.status(400).json({ error: "Mangler kamp-id." });
+  db.meta.channelOverrides = db.meta.channelOverrides || {};
+  if (ch === "NRK" || ch === "TV2") db.meta.channelOverrides[id] = ch;
+  else delete db.meta.channelOverrides[id];
+  saveDb();
+  res.json({ ok: true });
+});
+
 /* ============================================================
    Integrasjon mot football-data.org
    Gratis nøkkel: https://www.football-data.org/  →  sett FOOTBALL_DATA_TOKEN.
@@ -602,6 +617,22 @@ function fxTeam(t) {
     crest: t.crest || null,
   };
 }
+/* ---- TV-kanal (NRK/TV2) per kamp ----
+   Gruppespillet er fast fordelt (kilde: publisert VM-program). Sluttspillet følger
+   et mønster per runde. Admin kan overstyre enkeltkamper (db.meta.channelOverrides).
+   NB: ved samtidige sluttspillkamper kan den ene flyttes til TV2 Sport 1 – da må
+   admin evt. rette kanalen manuelt. */
+const MATCH_CHANNEL = {"mex-rsa":"TV2","cze-kor":"NRK","bih-can":"NRK","par-usa":"TV2","qat-sui":"NRK","bra-mar":"TV2","hai-sco":"TV2","aus-tur":"TV2","cuw-ger":"NRK","jpn-ned":"TV2","civ-ecu":"TV2","swe-tun":"TV2","cpv-esp":"TV2","bel-egy":"NRK","ksa-uru":"NRK","irn-nzl":"NRK","fra-sen":"TV2","irq-nor":"TV2","alg-arg":"NRK","aut-jor":"NRK","cod-por":"NRK","cro-eng":"TV2","gha-pan":"TV2","col-uzb":"TV2","cze-rsa":"NRK","bih-sui":"TV2","can-qat":"TV2","kor-mex":"TV2","aus-usa":"NRK","mar-sco":"NRK","bra-hai":"NRK","par-tur":"NRK","ned-swe":"NRK","civ-ger":"TV2","cuw-ecu":"TV2","jpn-tun":"NRK","esp-ksa":"NRK","bel-irn":"TV2","cpv-uru":"TV2","egy-nzl":"TV2","arg-aut":"TV2","fra-irq":"NRK","nor-sen":"NRK","alg-jor":"TV2","eng-gha":"NRK","por-uzb":"TV2","cro-pan":"NRK","cod-col":"TV2","can-sui":"NRK","bih-qat":"NRK","bra-sco":"NRK","hai-mar":"NRK","cze-mex":"TV2","kor-rsa":"TV2","civ-cuw":"TV2","ecu-ger":"TV2","ned-tun":"TV2","jpn-swe":"TV2","tur-usa":"NRK","aus-par":"NRK","fra-nor":"NRK","irq-sen":"NRK","col-por":"NRK","cod-uzb":"NRK","cpv-ksa":"NRK","esp-uru":"NRK","egy-irn":"TV2","bel-nzl":"TV2","eng-pan":"TV2","cro-gha":"TV2","alg-aut":"NRK","arg-jor":"NRK"};
+const STAGE_CHANNEL = { LAST_32: "TV2", ROUND_OF_32: "TV2", LAST_16: "NRK", ROUND_OF_16: "NRK", QUARTER_FINALS: "TV2", SEMI_FINALS: "TV2", THIRD_PLACE: "NRK", FINAL: "NRK" };
+function autoChannel(m) {
+  if (m.stage === "GROUP_STAGE") {
+    const h = tlaToId(m.homeTeam), a = tlaToId(m.awayTeam);
+    if (h && a) return MATCH_CHANNEL[[h, a].sort().join("-")] || null;
+    return null;
+  }
+  return STAGE_CHANNEL[m.stage] || null;
+}
+
 function normalizeFixtures(matches) {
   return (matches || [])
     .map((m) => ({
@@ -615,6 +646,7 @@ function normalizeFixtures(matches) {
       matchday: m.matchday || null,
       home: fxTeam(m.homeTeam),
       away: fxTeam(m.awayTeam),
+      channel: autoChannel(m),
       score: {
         home: (m.score && m.score.fullTime && m.score.fullTime.home != null) ? m.score.fullTime.home : null,
         away: (m.score && m.score.fullTime && m.score.fullTime.away != null) ? m.score.fullTime.away : null,
@@ -777,6 +809,8 @@ app.get("/api/fixtures", async (req, res) => {
   try {
     const matches = await getMatches(false);
     const list = normalizeFixtures(matches);
+    const ov = db.meta.channelOverrides || {};
+    list.forEach((f) => { if (ov[f.id]) { f.channel = ov[f.id]; f.channelOverride = true; } });
     res.json({ ok: true, matches: list, featured: featuredIndex(list), fetchedAt: fdCache.matchesAt });
   } catch (e) {
     if (fdCache.matches) {

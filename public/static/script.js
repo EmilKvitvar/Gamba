@@ -228,6 +228,35 @@ function resolveBracket(pred) {
 }
 
 /* ---------------- Render ---------------- */
+/* Persontilpasset farge: nettsiden tar fargen til laget DU har tippet som
+   verdensmester (for de største landene; ellers standard navy/gull). */
+const TEAM_THEME = {
+  bra: { p: "#16a34a", g: "#0d3a22" }, arg: { p: "#56a8e2", g: "#16304a" },
+  fra: { p: "#3563d6", g: "#15234e" }, esp: { p: "#e23b4e", g: "#3a1620" },
+  eng: { p: "#e0394b", g: "#34161c" }, ger: { p: "#cf2b39", g: "#34161c" },
+  por: { p: "#d8243a", g: "#341318" }, ned: { p: "#f47b20", g: "#3a2410" },
+  bel: { p: "#e0a92a", g: "#332710" }, nor: { p: "#e23b4e", g: "#34161c" },
+  usa: { p: "#3563d6", g: "#15234e" }, mex: { p: "#16a34a", g: "#0d3a22" },
+  uru: { p: "#56a8e2", g: "#16304a" }, cro: { p: "#e0394b", g: "#34161c" },
+  mar: { p: "#c8313c", g: "#34161c" }, col: { p: "#e8b94a", g: "#332b12" },
+  sen: { p: "#16a34a", g: "#0d3a22" }, jpn: { p: "#3563d6", g: "#15234e" },
+  swi: { p: "#e23b4e", g: "#34161c" }, sui: { p: "#e23b4e", g: "#34161c" },
+};
+function hexA(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+function applyTheme(teamId) {
+  const root = document.documentElement;
+  const t = teamId && TEAM_THEME[teamId];
+  const vars = ["--green", "--green-dk", "--green-soft", "--bg-glow"];
+  if (!t) { vars.forEach((v) => root.style.removeProperty(v)); return; }
+  root.style.setProperty("--green", t.p);
+  root.style.setProperty("--green-dk", t.p);
+  root.style.setProperty("--green-soft", hexA(t.p, 0.18));
+  root.style.setProperty("--bg-glow", t.g);
+}
+
 function render() {
   const app = $("#app");
   const prevScrollX = window.scrollX;
@@ -547,6 +576,7 @@ function fixtureWidget() {
   <div class="card fx-card${isLive ? " islive" : ""}">
     <div class="fx-top">
       <span class="fx-stage">${esc(fxStageLabel(m))}</span>
+      ${m.channel ? `<span class="fx-chan ${m.channel === "NRK" ? "nrk" : "tv2"}">${m.channel}</span>` : ""}
       ${fxBadge(m, minute)}
     </div>
     <div class="fx-body" data-fx="swipe">
@@ -559,6 +589,12 @@ function fixtureWidget() {
       <button class="fx-arrow" data-act="fx-next" ${i >= list.length - 1 ? "disabled" : ""} aria-label="Neste">›</button>
     </div>
     ${fxGoals(goals)}
+    ${state.role === "admin" ? `<div class="fx-chan-admin">
+      <span>Kanal:</span>
+      <button class="fx-chbtn${m.channel === "NRK" && m.channelOverride ? " on" : ""}" data-act="set-channel" data-id="${m.id}" data-ch="NRK">NRK</button>
+      <button class="fx-chbtn${m.channel === "TV2" && m.channelOverride ? " on" : ""}" data-act="set-channel" data-id="${m.id}" data-ch="TV2">TV2</button>
+      <button class="fx-chbtn${m.channelOverride ? "" : " on"}" data-act="set-channel" data-id="${m.id}" data-ch="">Auto</button>
+    </div>` : ""}
     <div class="fx-foot">
       <span>‹ Resultater</span>
       <span class="fx-count">${i + 1} / ${list.length}</span>
@@ -935,6 +971,8 @@ async function doLogin(codeRaw) {
     const r = await api("/login", "POST", { code });
     localStorage.setItem("vm-code", code);
     state.role = r.role; state.name = r.name;
+    state.champion = r.champion || null;
+    applyTheme(state.champion);
     state.meta = { deadline: r.deadline, phase: r.phase, locked: r.locked };
     startPing();
     if (r.role === "admin") { state.view = "admin"; loadAdmin(); }
@@ -954,6 +992,7 @@ async function savePred(submit) {
     const body = { pred: { ...state.pred, submit } };
     const r = await api("/prediction", "PUT", body);
     state.pred = r.pred;
+    applyTheme(state.pred && state.pred.ko && state.pred.ko[FINAL_ID]);
     state.msg = { type: "ok", text: submit ? "Tipset er sendt inn! Du kan endre fram til fristen. ✅" : "Utkast lagret. 💾" };
   } catch (e) { state.msg = { type: "err", text: e.message }; }
   state.busy = false; render();
@@ -1100,7 +1139,8 @@ document.addEventListener("click", async (e) => {
   if (act === "logout") {
     stopPing();
     localStorage.removeItem("vm-code");
-    Object.assign(state, { code: "", role: null, name: "", pred: null, view: "login", msg: null, ranking: null });
+    applyTheme(null);
+    Object.assign(state, { code: "", role: null, name: "", pred: null, champion: null, view: "login", msg: null, ranking: null });
     return render();
   }
   if (act === "nav-ranking") { state.view = "ranking"; state.openRow = null; loadRanking(); return; }
@@ -1123,7 +1163,11 @@ document.addEventListener("click", async (e) => {
     else if (p.thirds.length < 8) p.thirds.push(t);
     return render();
   }
-  if (act === "pick") { p.ko[el.dataset.m] = el.dataset.t; return render(); }
+  if (act === "pick") {
+    p.ko[el.dataset.m] = el.dataset.t;
+    if (+el.dataset.m === FINAL_ID) applyTheme(el.dataset.t); // live forhåndsvisning av farge
+    return render();
+  }
   if (act === "save") return savePred(false);
   if (act === "submit") return savePred(true);
   if (act === "rank-open") {
@@ -1134,6 +1178,14 @@ document.addEventListener("click", async (e) => {
   if (act === "fx-prev") { stepFixture(-1); return; }
   if (act === "fx-next") { stepFixture(1); return; }
   if (act === "toggle-scorers") { state.showScorers = !state.showScorers; return render(); }
+  if (act === "set-channel") {
+    const id = el.dataset.id, ch = el.dataset.ch;
+    try {
+      await api("/admin/channel", "PUT", { matchId: id, channel: ch });
+      await loadFixtures();
+    } catch (err) { state.msg = { type: "err", text: err.message }; }
+    return render();
+  }
 
   /* admin */
   if (act === "admin-tab") { a.tab = el.dataset.k; state.msg = null; return render(); }
