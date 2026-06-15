@@ -1142,11 +1142,14 @@ h1.title { text-transform: uppercase; letter-spacing: 0; }
   --mint-ink: #7ff0c6;
   --surface: #1b2956;        /* «hvite» småflater: input, chip, teamrow */
   --surface2: #243264;       /* enda et hakk: piler, posisjonsmerker, badges */
+  --bg-glow: #16285c;        /* topp av bakgrunnsgløden */
+  --bg-deep: #070e25;        /* bunn av bakgrunnen */
+  --banner-a: #1a2a5e; --banner-b: #111d44;   /* banner-gradient */
   --maroon-dk: #0c1432; --maroon: #16224d; --salmon: #3d6bff;
 }
 
 body {
-  background: radial-gradient(125% 80% at 50% 0%, var(--bg-glow, #16285c) 0%, #0a1430 58%, #070e25 100%);
+  background: radial-gradient(125% 80% at 50% 0%, var(--bg-glow) 0%, var(--bg) 58%, var(--bg-deep) 100%);
   background-attachment: fixed;
   color: var(--ink);
 }
@@ -1159,11 +1162,11 @@ body {
 .arrow { color: #cdd6f5; }
 .tab.on { background: var(--green); border-color: var(--green); color: #fff; }
 .detail, .score-fold summary { background: var(--surface); }
-.bmatch .mhead { background: #0c1432; color: #aeb9e6; }
+.bmatch .mhead { background: var(--bg-deep); color: #aeb9e6; }
 .tla { color: #8a97c4; }
 
-/* banner: navy med flagg-stripe på toppen (ingen varme blokker) */
-.banner { background: linear-gradient(160deg, #1a2a5e 0%, #111d44 55%, #0b1430 100%); }
+/* banner: tar temafargen, med flagg-stripe på toppen */
+.banner { background: linear-gradient(160deg, var(--banner-a) 0%, var(--banner-b) 55%, var(--bg-deep) 100%); }
 .banner::before {
   content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; width: auto;
   transform: none; border-radius: 0; z-index: 3;

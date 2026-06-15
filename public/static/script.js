@@ -228,33 +228,43 @@ function resolveBracket(pred) {
 }
 
 /* ---------------- Render ---------------- */
-/* Persontilpasset farge: nettsiden tar fargen til laget DU har tippet som
-   verdensmester (for de største landene; ellers standard navy/gull). */
+/* Persontilpasset farge: hele siden tar fargen til laget DU har tippet som
+   verdensmester (for de største landene). Ikke logget inn → standard navy. */
 const TEAM_THEME = {
-  bra: { p: "#16a34a", g: "#0d3a22" }, arg: { p: "#56a8e2", g: "#16304a" },
-  fra: { p: "#3563d6", g: "#15234e" }, esp: { p: "#e23b4e", g: "#3a1620" },
-  eng: { p: "#e0394b", g: "#34161c" }, ger: { p: "#cf2b39", g: "#34161c" },
-  por: { p: "#d8243a", g: "#341318" }, ned: { p: "#f47b20", g: "#3a2410" },
-  bel: { p: "#e0a92a", g: "#332710" }, nor: { p: "#e23b4e", g: "#34161c" },
-  usa: { p: "#3563d6", g: "#15234e" }, mex: { p: "#16a34a", g: "#0d3a22" },
-  uru: { p: "#56a8e2", g: "#16304a" }, cro: { p: "#e0394b", g: "#34161c" },
-  mar: { p: "#c8313c", g: "#34161c" }, col: { p: "#e8b94a", g: "#332b12" },
-  sen: { p: "#16a34a", g: "#0d3a22" }, jpn: { p: "#3563d6", g: "#15234e" },
-  swi: { p: "#e23b4e", g: "#34161c" }, sui: { p: "#e23b4e", g: "#34161c" },
+  bra: "#1faa52", arg: "#5aa9e6", fra: "#3563d6", esp: "#e23b4e",
+  eng: "#e0394b", ger: "#cf2b39", por: "#d8243a", ned: "#f47b20",
+  bel: "#e6b32e", nor: "#e23b4e", usa: "#3563d6", mex: "#1faa52",
+  uru: "#5aa9e6", cro: "#e0394b", mar: "#c8313c", col: "#e8b94a",
+  sen: "#1faa52", jpn: "#3563d6", sui: "#e23b4e",
 };
-function hexA(hex, a) {
+const hexA = (hex, a) => {
   const n = parseInt(hex.slice(1), 16);
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+};
+/* blander to hex-farger; wb = hvor mye av b (0–1) */
+function mix(a, b, wb) {
+  const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
+  const c = (sh) => Math.round(((pa >> sh & 255) * (1 - wb)) + ((pb >> sh & 255) * wb));
+  return "#" + [c(16), c(8), c(0)].map((x) => x.toString(16).padStart(2, "0")).join("");
 }
 function applyTheme(teamId) {
   const root = document.documentElement;
-  const t = teamId && TEAM_THEME[teamId];
-  const vars = ["--green", "--green-dk", "--green-soft", "--bg-glow"];
-  if (!t) { vars.forEach((v) => root.style.removeProperty(v)); return; }
-  root.style.setProperty("--green", t.p);
-  root.style.setProperty("--green-dk", t.p);
-  root.style.setProperty("--green-soft", hexA(t.p, 0.18));
-  root.style.setProperty("--bg-glow", t.g);
+  const p = teamId && TEAM_THEME[teamId];
+  const vars = ["--green", "--green-dk", "--green-soft", "--bg", "--bg-glow", "--bg-deep",
+    "--card", "--surface", "--surface2", "--line", "--banner-a", "--banner-b"];
+  if (!p) { vars.forEach((v) => root.style.removeProperty(v)); return; }
+  const black = "#0a0e1a";
+  const set = (v, val) => root.style.setProperty(v, val);
+  set("--green", p); set("--green-dk", p); set("--green-soft", hexA(p, 0.22));
+  set("--bg", mix(p, black, 0.87));
+  set("--bg-glow", mix(p, black, 0.62));
+  set("--bg-deep", mix(p, "#05070d", 0.9));
+  set("--card", mix(p, black, 0.83));
+  set("--surface", mix(p, black, 0.78));
+  set("--surface2", mix(p, black, 0.72));
+  set("--line", mix(p, "#2a3050", 0.5));
+  set("--banner-a", mix(p, black, 0.55));
+  set("--banner-b", mix(p, black, 0.74));
 }
 
 function render() {
