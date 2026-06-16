@@ -141,6 +141,13 @@ const state = {
 /* ---------------- Hjelpere ---------------- */
 const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// Bevegelse «siden i går»: + opp, − ned, 0 uendret, null = ny spiller i dag.
+function moveTag(m) {
+  if (m == null) return '<span class="rmove new" title="Ny siden i går">ny</span>';
+  if (m > 0) return `<span class="rmove up" title="Opp ${m} siden i går">▲ ${m}</span>`;
+  if (m < 0) return `<span class="rmove down" title="Ned ${-m} siden i går">▼ ${-m}</span>`;
+  return '<span class="rmove flat" title="Uendret siden i går">–</span>';
+}
 const norm = (s) => (s || "").trim().toLowerCase();
 const flag = (id, big) =>
   `<img class="flag${big ? " big" : ""}" alt="" loading="lazy"
@@ -707,6 +714,7 @@ function viewRanking() {
           <span class="ranknum${i < 3 ? " top" : ""}">${medal}</span>
           <span class="rname">${esc(row.name)}</span>
           ${row.submitted ? "" : '<span class="badge warn">ikke levert</span>'}
+          ${moveTag(row.move)}
           <span class="rpts">${row.total} p</span>
           <span class="rank-caret${open ? " open" : ""}" aria-hidden="true">›</span></div>${detail}`;
       }).join("") + `</div>`;
@@ -948,6 +956,13 @@ function adminResults(a) {
       <div class="note" style="margin:6px 0">Hvis serveren har en football-data.org-nøkkel, kan du hente
         gruppetabeller og sluttspillresultater automatisk. Du kan alltid justere manuelt etterpå.</div>
       <button class="btn sec" data-act="sync" ${state.busy ? "disabled" : ""}>${state.busy ? "Henter…" : "🔄 Hent resultater automatisk"}</button>
+    </div>
+    <div class="card">
+      <div class="eyebrow">Bevegelse på resultatlista</div>
+      <div class="note" style="margin:6px 0">Pilene «siden i går» nullstilles automatisk hver natt, og manuelle
+        rettinger teller ikke som bevegelse. Trykk her hvis du vil sette nullpunktet til stillingen akkurat nå –
+        f.eks. etter en større opprydding.</div>
+      <button class="btn sec" data-act="rebaseline" ${state.busy ? "disabled" : ""}>${state.busy ? "Nullstiller…" : "↻ Sett nullpunkt på nytt"}</button>
     </div>
     <div class="card"><div class="eyebrow">1 · Gruppetabeller (slik de står nå)</div>${groupsHtml}</div>
     ${thirdsHtml}${stagesHtml}${bronzeHtml}${awardsHtml}
@@ -1333,6 +1348,15 @@ document.addEventListener("click", async (e) => {
       const r = await api("/admin/sync", "POST", {});
       state.msg = { type: "ok", text: r.summary.join(" ") };
       await loadAdmin();
+    } catch (err) { state.msg = { type: "err", text: err.message }; }
+    state.busy = false; return render();
+  }
+  if (act === "rebaseline") {
+    if (!confirm("Sette nullpunktet til stillingen akkurat nå? Alle piler nullstilles til «uendret».")) return;
+    state.busy = true; render();
+    try {
+      await api("/admin/rebaseline", "POST", {});
+      state.msg = { type: "ok", text: "Nullpunkt satt ✓ – bevegelsen er nullstilt." };
     } catch (err) { state.msg = { type: "err", text: err.message }; }
     state.busy = false; return render();
   }

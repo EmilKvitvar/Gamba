@@ -130,6 +130,7 @@ function loadDb() {
       phase: "auto", // auto | predict | live
       notice: "", // kunngjøring som vises som rød boks på toppen for alle
       lockedGroups: [], // grupper admin styrer manuelt – sync hopper over disse
+      rankSnapshot: null, // nullpunkt for bevegelse på resultatlista («siden i går»)
       channelOverrides: {}, // matchId -> "NRK"/"TV2" (overstyrer den automatiske kanalen)
       results: { groups: null, thirds: [], stages: { r16: [], qf: [], sf: [], fin: [], win: [] }, bronze: null, awards: {} },
     },
@@ -398,6 +399,48 @@ app.put("/api/prediction", requireAuth, (req, res) => {
   res.json({ ok: true, pred: db.preds[req.session.code] });
 });
 
+/* ---------------- Bevegelse på resultatlista («siden i går») ----------------
+   Pilene regnes fra DELT rang (antall spillere med strengt flere poeng + 1), så
+   like-poengede deler rangtall – manuell omstokking gir derfor aldri falsk
+   bevegelse. Nullpunktet fryses ved dagskifte og lagres i meta.rankSnapshot
+   (overlever deploy så lenge db.json ligger på en varig disk). Manuelle
+   korreksjoner absorberes inn i nullpunktet, så bare ekte kampresultater
+   flytter pilene. */
+const todayStr = () => new Date().toISOString().slice(0, 10);
+
+function currentPoints() {
+  const pts = {};
+  for (const p of db.players) pts[p.code] = scorePred(db.preds[p.code] || null, db.meta.results).total;
+  return pts;
+}
+function ranksFromPoints(points) {
+  const vals = Object.values(points);
+  const rank = {};
+  for (const code in points) rank[code] = 1 + vals.filter((v) => v > points[code]).length;
+  return rank;
+}
+// Fryser dagens utgangsstilling som nytt nullpunkt ved dagskifte.
+function ensureRankBaseline(points) {
+  const snap = db.meta.rankSnapshot;
+  if (!snap || snap.day !== todayStr()) {
+    db.meta.rankSnapshot = { day: todayStr(), points: { ...points } };
+    saveDb();
+  }
+}
+// Kjør en endring som IKKE skal telle som bevegelse (manuell korreksjon):
+// flytt nullpunktet med samme differanse, så pilene ikke blinker av rettingen.
+function absorbIntoBaseline(mutate) {
+  const snap = db.meta.rankSnapshot;
+  if (!snap || !snap.points) return mutate();
+  const before = currentPoints();
+  mutate();
+  const after = currentPoints();
+  for (const code in after) {
+    const delta = (after[code] || 0) - (before[code] || 0);
+    if (delta) snap.points[code] = (snap.points[code] || 0) + delta;
+  }
+}
+
 app.get("/api/ranking", (req, res) => {
   const s = getRole(req);
   const locked = isLocked();
@@ -414,15 +457,24 @@ app.get("/api/ranking", (req, res) => {
     second: Math.round(pot * 0.2),
     third: Math.round(pot * 0.1),
   };
+  const scoreByCode = {};
+  for (const p of db.players) scoreByCode[p.code] = scorePred(db.preds[p.code] || null, db.meta.results);
+  const curPts = {};
+  for (const c in scoreByCode) curPts[c] = scoreByCode[c].total;
+  ensureRankBaseline(curPts);
+  const curRank = ranksFromPoints(curPts);
+  const baseRank = ranksFromPoints((db.meta.rankSnapshot && db.meta.rankSnapshot.points) || {});
   const rows = db.players.map((p) => {
     const pred = db.preds[p.code] || null;
-    const sc = scorePred(pred, db.meta.results);
+    const sc = scoreByCode[p.code];
+    const inBase = Object.prototype.hasOwnProperty.call(baseRank, p.code);
     return {
       name: p.name,
       total: sc.total,
       br: sc.br,
       det: sc.det,
       submitted: !!(pred && pred.submittedAt),
+      move: inBase ? baseRank[p.code] - curRank[p.code] : null, // + opp, − ned, 0 uendret, null = ny i dag
       picks: showPicks ? pred : undefined,
     };
   });
@@ -486,7 +538,7 @@ app.delete("/api/admin/players/:code", requireAuth, requireAdmin, (req, res) => 
 app.put("/api/admin/results", requireAuth, requireAdmin, (req, res) => {
   const r = req.body && req.body.results;
   if (!r) return res.status(400).json({ error: "Mangler resultater." });
-  db.meta.results = r;
+  absorbIntoBaseline(() => { db.meta.results = r; });
   saveDb();
   res.json({ ok: true });
 });
@@ -516,6 +568,13 @@ app.put("/api/admin/group-lock", requireAuth, requireAdmin, (req, res) => {
   db.meta.lockedGroups = [...set];
   saveDb();
   res.json({ ok: true, ...publicMeta() });
+});
+
+/* Nullstill bevegelsen på resultatlista: sett nullpunktet til stillingen nå. */
+app.post("/api/admin/rebaseline", requireAuth, requireAdmin, (req, res) => {
+  db.meta.rankSnapshot = { day: todayStr(), points: currentPoints() };
+  saveDb();
+  res.json({ ok: true });
 });
 
 /* Overstyr TV-kanal for én kamp. Tom/"auto" = tilbake til automatisk. */
@@ -622,7 +681,7 @@ function fxTeam(t) {
    et mønster per runde. Admin kan overstyre enkeltkamper (db.meta.channelOverrides).
    NB: ved samtidige sluttspillkamper kan den ene flyttes til TV2 Sport 1 – da må
    admin evt. rette kanalen manuelt. */
-const MATCH_CHANNEL = {"mex-rsa":"TV2","cze-kor":"NRK","bih-can":"NRK","par-usa":"TV2","qat-sui":"NRK","bra-mar":"TV2","hai-sco":"TV2","aus-tur":"TV2","cuw-ger":"NRK","jpn-ned":"TV2","civ-ecu":"TV2","swe-tun":"TV2","cpv-esp":"TV2","bel-egy":"NRK","ksa-uru":"NRK","irn-nzl":"NRK","fra-sen":"TV2","irq-nor":"TV2","alg-arg":"NRK","aut-jor":"NRK","cod-por":"NRK","cro-eng":"TV2","gha-pan":"TV2","col-uzb":"TV2","cze-rsa":"NRK","bih-sui":"TV2","can-qat":"TV2","kor-mex":"TV2","aus-usa":"NRK","mar-sco":"NRK","bra-hai":"NRK","par-tur":"NRK","ned-swe":"NRK","civ-ger":"TV2","cuw-ecu":"TV2","jpn-tun":"NRK","esp-ksa":"NRK","bel-irn":"TV2","cpv-uru":"TV2","egy-nzl":"TV2","arg-aut":"TV2","fra-irq":"NRK","nor-sen":"NRK","alg-jor":"TV2","eng-gha":"NRK","por-uzb":"TV2","cro-pan":"NRK","cod-col":"TV2","can-sui":"NRK","bih-qat":"NRK","bra-sco":"NRK","hai-mar":"NRK","cze-mex":"TV2","kor-rsa":"TV2","civ-cuw":"TV2","ecu-ger":"TV2","ned-tun":"TV2","jpn-swe":"TV2","tur-usa":"NRK","aus-par":"NRK","fra-nor":"NRK","irq-sen":"NRK","col-por":"NRK","cod-uzb":"NRK","cpv-ksa":"NRK","esp-uru":"NRK","egy-irn":"TV2","bel-nzl":"TV2","eng-pan":"TV2","cro-gha":"TV2","alg-aut":"NRK","arg-jor":"NRK"};
+const MATCH_CHANNEL = { "mex-rsa": "TV2", "cze-kor": "NRK", "bih-can": "NRK", "par-usa": "TV2", "qat-sui": "NRK", "bra-mar": "TV2", "hai-sco": "TV2", "aus-tur": "TV2", "cuw-ger": "NRK", "jpn-ned": "TV2", "civ-ecu": "TV2", "swe-tun": "TV2", "cpv-esp": "TV2", "bel-egy": "NRK", "ksa-uru": "NRK", "irn-nzl": "NRK", "fra-sen": "TV2", "irq-nor": "TV2", "alg-arg": "NRK", "aut-jor": "NRK", "cod-por": "NRK", "cro-eng": "TV2", "gha-pan": "TV2", "col-uzb": "TV2", "cze-rsa": "NRK", "bih-sui": "TV2", "can-qat": "TV2", "kor-mex": "TV2", "aus-usa": "NRK", "mar-sco": "NRK", "bra-hai": "NRK", "par-tur": "NRK", "ned-swe": "NRK", "civ-ger": "TV2", "cuw-ecu": "TV2", "jpn-tun": "NRK", "esp-ksa": "NRK", "bel-irn": "TV2", "cpv-uru": "TV2", "egy-nzl": "TV2", "arg-aut": "TV2", "fra-irq": "NRK", "nor-sen": "NRK", "alg-jor": "TV2", "eng-gha": "NRK", "por-uzb": "TV2", "cro-pan": "NRK", "cod-col": "TV2", "can-sui": "NRK", "bih-qat": "NRK", "bra-sco": "NRK", "hai-mar": "NRK", "cze-mex": "TV2", "kor-rsa": "TV2", "civ-cuw": "TV2", "ecu-ger": "TV2", "ned-tun": "TV2", "jpn-swe": "TV2", "tur-usa": "NRK", "aus-par": "NRK", "fra-nor": "NRK", "irq-sen": "NRK", "col-por": "NRK", "cod-uzb": "NRK", "cpv-ksa": "NRK", "esp-uru": "NRK", "egy-irn": "TV2", "bel-nzl": "TV2", "eng-pan": "TV2", "cro-gha": "TV2", "alg-aut": "NRK", "arg-jor": "NRK" };
 const STAGE_CHANNEL = { LAST_32: "TV2", ROUND_OF_32: "TV2", LAST_16: "NRK", ROUND_OF_16: "NRK", QUARTER_FINALS: "TV2", SEMI_FINALS: "TV2", THIRD_PLACE: "NRK", FINAL: "NRK" };
 function autoChannel(m) {
   if (m.stage === "GROUP_STAGE") {
@@ -919,7 +978,7 @@ async function autoTick() {
   } catch (e) { /* stille – prøver igjen neste minutt */ }
 }
 setInterval(autoTick, 60000);
-if (fdToken()) getMatches(false).catch(() => {}); // varm opp cachen ved oppstart
+if (fdToken()) getMatches(false).catch(() => { }); // varm opp cachen ved oppstart
 
 loadDb();
 app.listen(PORT, () => console.log(`VM-tippet kjører på http://localhost:${PORT}`));

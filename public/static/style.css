@@ -1179,6 +1179,18 @@ body {
 
 /* aksenter */
 .rpts { color: var(--gold); }
+.rmove {
+  margin-left: auto;
+  min-width: 30px;
+  text-align: right;
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+}
+.rmove.up { color: var(--green); }
+.rmove.down { color: var(--red); }
+.rmove.flat { color: #b3bdb6; font-weight: 700; }
+.rmove.new { color: var(--gold); font-size: 11px; }
 .counter, .fx-count, .sec-pts { background: var(--green-soft); color: #bcd0ff; }
 .step.on { background: var(--green); border-color: var(--green); color: #fff; }
 .step.done { background: var(--mint-soft); color: var(--mint-ink); border-color: var(--mint-soft); }
