@@ -131,6 +131,7 @@ function loadDb() {
       notice: "", // kunngjøring som vises som rød boks på toppen for alle
       lockedGroups: [], // grupper admin styrer manuelt – sync hopper over disse
       rankSnapshot: null, // nullpunkt for bevegelse på resultatlista («siden i går»)
+      rankBaselineHour: 16, // norsk time da nullpunktet får rulle (lat rulling ved neste resultat)
       channelOverrides: {}, // matchId -> "NRK"/"TV2" (overstyrer den automatiske kanalen)
       results: { groups: null, thirds: [], stages: { r16: [], qf: [], sf: [], fin: [], win: [] }, bronze: null, awards: {} },
     },
@@ -307,7 +308,7 @@ function isLocked() {
   return Date.now() > new Date(m.deadline).getTime();
 }
 function publicMeta() {
-  return { deadline: db.meta.deadline, phase: db.meta.phase, locked: isLocked(), notice: db.meta.notice || "", lockedGroups: db.meta.lockedGroups || [] };
+  return { deadline: db.meta.deadline, phase: db.meta.phase, locked: isLocked(), notice: db.meta.notice || "", lockedGroups: db.meta.lockedGroups || [], baselineHour: baselineHour() };
 }
 
 /* ---------------- Express ---------------- */
@@ -402,11 +403,36 @@ app.put("/api/prediction", requireAuth, (req, res) => {
 /* ---------------- Bevegelse på resultatlista («siden i går») ----------------
    Pilene regnes fra DELT rang (antall spillere med strengt flere poeng + 1), så
    like-poengede deler rangtall – manuell omstokking gir derfor aldri falsk
-   bevegelse. Nullpunktet fryses ved dagskifte og lagres i meta.rankSnapshot
-   (overlever deploy så lenge db.json ligger på en varig disk). Manuelle
-   korreksjoner absorberes inn i nullpunktet, så bare ekte kampresultater
-   flytter pilene. */
+   bevegelse. Nullpunktet «rulles» ikke på et fast klokkeslett: etter rulletimen
+   (norsk tid, standard 16:00) blir det LOV å rulle, men selve byttet skjer først
+   ved neste ekte kampresultat som faktisk endrer poeng – pilene blir derfor
+   stående til da. Manuelle korreksjoner absorberes (se absorbIntoBaseline) og
+   teller verken som bevegelse eller utløser en rulling. Lagres i meta.rankSnapshot
+   (overlever deploy så lenge db.json ligger på en varig disk). */
 const todayStr = () => new Date().toISOString().slice(0, 10);
+
+function baselineHour() {
+  const h = parseInt(db.meta.rankBaselineHour, 10);
+  return Number.isFinite(h) && h >= 0 && h <= 23 ? h : 16;
+}
+// Dato + time i norsk tid (håndterer sommer-/vintertid automatisk).
+function osloNow() {
+  const fmt = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Oslo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23",
+  });
+  const p = {};
+  for (const part of fmt.formatToParts(new Date())) p[part.type] = part.value;
+  return { date: `${p.year}-${p.month}-${p.day}`, hour: parseInt(p.hour, 10) };
+}
+// Hvilken «periode» nullpunktet hører til: dagens dato hvis vi har passert
+// rulletimen, ellers gårsdagens (perioden startet ved gårsdagens rulletime).
+function currentBaselinePeriod() {
+  const { date, hour } = osloNow();
+  if (hour >= baselineHour()) return date;
+  const d = new Date(date + "T12:00:00Z");
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
 
 function currentPoints() {
   const pts = {};
@@ -419,12 +445,25 @@ function ranksFromPoints(points) {
   for (const code in points) rank[code] = 1 + vals.filter((v) => v > points[code]).length;
   return rank;
 }
-// Fryser dagens utgangsstilling som nytt nullpunkt ved dagskifte.
+function pointsChanged(a, b) {
+  for (const k in a) if ((a[k] || 0) !== (b[k] || 0)) return true;
+  for (const k in b) if (!(k in a)) return true;
+  return false;
+}
+// Seeder et nullpunkt første gang det mangler helt (rull skjer via maybeRollBaseline).
 function ensureRankBaseline(points) {
-  const snap = db.meta.rankSnapshot;
-  if (!snap || snap.day !== todayStr()) {
-    db.meta.rankSnapshot = { day: todayStr(), points: { ...points } };
+  if (!db.meta.rankSnapshot) {
+    db.meta.rankSnapshot = { period: currentBaselinePeriod(), points: { ...points } };
     saveDb();
+  }
+}
+// Lat rulling: hvis vi ikke alt har rullet for inneværende periode, fryses
+// stillingen RETT FØR endringen som nytt nullpunkt. Kalles fra runSync.
+function maybeRollBaseline(pointsBefore) {
+  const period = currentBaselinePeriod();
+  const snap = db.meta.rankSnapshot;
+  if (!snap || snap.period !== period) {
+    db.meta.rankSnapshot = { period, points: { ...pointsBefore } };
   }
 }
 // Kjør en endring som IKKE skal telle som bevegelse (manuell korreksjon):
@@ -543,9 +582,13 @@ app.put("/api/admin/results", requireAuth, requireAdmin, (req, res) => {
   res.json({ ok: true });
 });
 app.put("/api/admin/settings", requireAuth, requireAdmin, (req, res) => {
-  const { deadline, phase } = req.body || {};
+  const { deadline, phase, baselineHour } = req.body || {};
   if (deadline) db.meta.deadline = new Date(deadline).toISOString();
   if (["auto", "predict", "live"].includes(phase)) db.meta.phase = phase;
+  if (baselineHour != null) {
+    const h = parseInt(baselineHour, 10);
+    if (Number.isFinite(h) && h >= 0 && h <= 23) db.meta.rankBaselineHour = h;
+  }
   saveDb();
   res.json({ ok: true, ...publicMeta() });
 });
@@ -572,7 +615,7 @@ app.put("/api/admin/group-lock", requireAuth, requireAdmin, (req, res) => {
 
 /* Nullstill bevegelsen på resultatlista: sett nullpunktet til stillingen nå. */
 app.post("/api/admin/rebaseline", requireAuth, requireAdmin, (req, res) => {
-  db.meta.rankSnapshot = { day: todayStr(), points: currentPoints() };
+  db.meta.rankSnapshot = { period: currentBaselinePeriod(), points: currentPoints() };
   saveDb();
   res.json({ ok: true });
 });
@@ -856,7 +899,9 @@ async function runSync(force) {
   // Standings er ekstra – mangler den på gratisnivået, regner vi tabellen fra kampene
   let standings = [];
   try { standings = await getStandings(force); } catch (e) { /* hopp over, bruk kampene */ }
+  const before = currentPoints();
   const summary = applyResults(matches, standings);
+  if (pointsChanged(before, currentPoints())) maybeRollBaseline(before);
   saveDb();
   return summary;
 }

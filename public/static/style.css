@@ -1138,6 +1138,8 @@ h1.title { text-transform: uppercase; letter-spacing: 0; }
   --gold: #e8c15a;           /* poeng + trofé */
   --gold-soft: rgba(232, 193, 90, 0.16);
   --red: #ef5a6f;            /* 0 poeng / feil */
+  --move-up: #1fa85c;        /* bevegelse opp – fast grønn, uavhengig av lag-tema */
+  --move-down: #e5484d;      /* bevegelse ned – fast rød, uavhengig av lag-tema */
   --mint: #34d39b;           /* videre / suksess */
   --mint-soft: rgba(52, 211, 155, 0.16);
   --mint-ink: #7ff0c6;
@@ -1180,15 +1182,15 @@ body {
 /* aksenter */
 .rpts { color: var(--gold); }
 .rmove {
-  margin-left: auto;
-  min-width: 30px;
-  text-align: right;
+  width: 34px;
+  flex: none;
+  text-align: center;
   font-weight: 800;
   font-size: 13px;
   letter-spacing: 0.02em;
 }
-.rmove.up { color: var(--green); }
-.rmove.down { color: var(--red); }
+.rmove.up { color: var(--move-up); }
+.rmove.down { color: var(--move-down); }
 .rmove.flat { color: #b3bdb6; font-weight: 700; }
 .rmove.new { color: var(--gold); font-size: 11px; }
 .counter, .fx-count, .sec-pts { background: var(--green-soft); color: #bcd0ff; }

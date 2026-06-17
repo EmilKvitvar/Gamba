@@ -135,7 +135,7 @@ const state = {
   ranking: null, openRow: null,
   fixtures: null, fxIndex: null, fxDetail: {}, fxManual: false,   // kampwidget: data, valgt kamp, detaljer, om bruker selv har bladd
   scorers: null, showScorers: false,   // toppscorerliste + om den er utvidet
-  admin: { tab: "spillere", players: null, results: null, draftDeadline: null, draftPhase: null, draftNotice: null },
+  admin: { tab: "spillere", players: null, results: null, draftDeadline: null, draftPhase: null, draftNotice: null, draftBaselineHour: null },
 };
 
 /* ---------------- Hjelpere ---------------- */
@@ -144,8 +144,8 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 // Bevegelse «siden i går»: + opp, − ned, 0 uendret, null = ny spiller i dag.
 function moveTag(m) {
   if (m == null) return '<span class="rmove new" title="Ny siden i går">ny</span>';
-  if (m > 0) return `<span class="rmove up" title="Opp ${m} siden i går">▲ ${m}</span>`;
-  if (m < 0) return `<span class="rmove down" title="Ned ${-m} siden i går">▼ ${-m}</span>`;
+  if (m > 0) return `<span class="rmove up" title="Opp ${m} siden i går">▲${m}</span>`;
+  if (m < 0) return `<span class="rmove down" title="Ned ${-m} siden i går">▼${-m}</span>`;
   return '<span class="rmove flat" title="Uendret siden i går">–</span>';
 }
 const norm = (s) => (s || "").trim().toLowerCase();
@@ -712,9 +712,9 @@ function viewRanking() {
         }
         return `<div class="rankrow${open ? " open" : ""}" data-act="rank-open" data-i="${i}">
           <span class="ranknum${i < 3 ? " top" : ""}">${medal}</span>
+          ${moveTag(row.move)}
           <span class="rname">${esc(row.name)}</span>
           ${row.submitted ? "" : '<span class="badge warn">ikke levert</span>'}
-          ${moveTag(row.move)}
           <span class="rpts">${row.total} p</span>
           <span class="rank-caret${open ? " open" : ""}" aria-hidden="true">›</span></div>${detail}`;
       }).join("") + `</div>`;
@@ -974,6 +974,7 @@ function adminSettings(a) {
   const dl = a.draftDeadline || state.meta.deadline;
   const local = new Date(new Date(dl).getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   const phase = a.draftPhase || state.meta.phase;
+  const bh = a.draftBaselineHour != null ? a.draftBaselineHour : (state.meta.baselineHour != null ? state.meta.baselineHour : 16);
   return `<div class="card">
     <div class="eyebrow">Tippefrist</div>
     <input class="input" type="datetime-local" style="margin-top:8px" value="${local}" data-act="set-deadline">
@@ -983,6 +984,12 @@ function adminSettings(a) {
       <option value="predict" ${phase === "predict" ? "selected" : ""}>Tving åpen tipping</option>
       <option value="live" ${phase === "live" ? "selected" : ""}>Tving resultatliste (låst)</option>
     </select>
+    <div class="eyebrow" style="margin-top:16px">Nullpunkt for piler rulles etter kl.</div>
+    <select class="input" style="margin-top:8px" data-act="set-baseline-hour">
+      ${Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${bh === h ? "selected" : ""}>${String(h).padStart(2, "0")}:00</option>`).join("")}
+    </select>
+    <div class="note" style="margin-top:6px">Norsk tid. Pilene «siden i går» nullstilles ikke på slaget – de blir stående
+      til neste kampresultat etter dette klokkeslettet.</div>
     <div class="note" style="margin-top:12px">Poeng: riktig plass i gruppen 2 p · riktig lag i topp 2 (feil plass) 1 p ·
       riktig treer videre 1 p · lag til åttedelsfinale 2 p · kvartfinale 4 p · semifinale 6 p · finale 8 p ·
       verdensmester 10 p · riktig bronsevinner 4 p · hver pris 5 p.</div>
@@ -1030,7 +1037,7 @@ async function doLogin(codeRaw) {
     state.role = r.role; state.name = r.name;
     state.champion = r.champion || null;
     applyTheme(state.champion);
-    state.meta = { deadline: r.deadline, phase: r.phase, locked: r.locked };
+    state.meta = { deadline: r.deadline, phase: r.phase, locked: r.locked, baselineHour: r.baselineHour };
     startPing();
     if (r.role === "admin") { state.view = "admin"; loadAdmin(); }
     else if (r.locked) { state.view = "ranking"; loadRanking(); }
@@ -1336,8 +1343,13 @@ document.addEventListener("click", async (e) => {
   if (act === "save-settings") {
     state.busy = true; render();
     try {
-      const r = await api("/admin/settings", "PUT", { deadline: a.draftDeadline || state.meta.deadline, phase: a.draftPhase || state.meta.phase });
-      state.meta = { deadline: r.deadline, phase: r.phase, locked: r.locked };
+      const r = await api("/admin/settings", "PUT", {
+        deadline: a.draftDeadline || state.meta.deadline,
+        phase: a.draftPhase || state.meta.phase,
+        baselineHour: a.draftBaselineHour != null ? a.draftBaselineHour : state.meta.baselineHour,
+      });
+      state.meta = { ...state.meta, deadline: r.deadline, phase: r.phase, locked: r.locked, baselineHour: r.baselineHour };
+      a.draftBaselineHour = null;
       state.msg = { type: "ok", text: "Innstillinger lagret ✓" };
     } catch (err) { state.msg = { type: "err", text: err.message }; }
     state.busy = false; return render();
@@ -1403,6 +1415,7 @@ document.addEventListener("change", async (e) => {
   }
   if (act === "set-deadline") state.admin.draftDeadline = new Date(el.value).toISOString();
   if (act === "set-phase") state.admin.draftPhase = el.value;
+  if (act === "set-baseline-hour") state.admin.draftBaselineHour = parseInt(el.value, 10);
   if (act === "import-file") {
     const file = el.files && el.files[0];
     if (!file) return;
