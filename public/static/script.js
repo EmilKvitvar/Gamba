@@ -905,6 +905,8 @@ function adminResults(a) {
       `<button class="btn ghost" data-act="res-deactivate-one" data-g="${g}" style="margin:-4px 0 12px;font-size:12px;padding:6px 12px">Skru av gruppe ${g}</button>`;
   }).join("")}`;
 
+  const thirdsCur = new Set(activeG.map((g) => rg[g][2]));
+  const thirdsOrphan = (r.thirds || []).filter((t) => !thirdsCur.has(t));
   const thirdsHtml = !activeG.length ? "" : `<div class="card">
     <div class="row between"><div class="eyebrow">2 · Treere som gikk videre</div>
       <span class="counter">${(r.thirds || []).length}/8</span></div>
@@ -913,6 +915,8 @@ function adminResults(a) {
     return `<div class="checkrow${on ? " on" : ""}" data-act="res-third" data-t="${t}">
         <span class="pos t">${g}</span>${teamHtml(t)}<span class="mark">${on ? "✓" : "○"}</span></div>`;
   }).join("")}
+    ${thirdsOrphan.map((t) => `<div class="checkrow on" data-act="res-third" data-t="${t}">
+        <span class="pos t">${TEAMS[t] ? TEAMS[t].g : "?"}</span>${teamHtml(t)}<span class="note" style="font-size:11px;margin-left:auto">ikke 3. lenger – trykk for å fjerne</span><span class="mark">✓</span></div>`).join("")}
     ${activeG.length < 12 ? `<div class="note" style="margin-top:6px">Treere fra grupper som ikke er aktivert ennå, dukker opp her etter hvert.</div>` : ""}</div>`;
 
   const advancing = activeG.length
