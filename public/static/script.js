@@ -691,12 +691,15 @@ function viewRanking() {
   let body;
   if (!r) body = `<div class="center-load"><span class="spin"></span> Regner ut poeng…</div>`;
   else if (!r.rows.length) body = `<div class="card note">Ingen spillere er lagt til ennå.</div>`;
-  else
+  else {
+    const ranks = [];
+    r.rows.forEach((row, i) => { ranks[i] = (i > 0 && row.total === r.rows[i - 1].total) ? ranks[i - 1] : i + 1; });
     body = payoutInfo +
       `<div class="rank-hint">👆 Trykk på en spiller for å se tipset og poengene deres</div>` +
       `<div class="card" style="padding:4px 8px">` +
       r.rows.map((row, i) => {
-        const medal = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : i + 1;
+        const rank = ranks[i];
+        const medal = rank === 1 ? "🥇" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : rank;
         const open = state.openRow === i;
         let detail = "";
         if (open) {
@@ -711,13 +714,14 @@ function viewRanking() {
           detail += `</div>`;
         }
         return `<div class="rankrow${open ? " open" : ""}" data-act="rank-open" data-i="${i}">
-          <span class="ranknum${i < 3 ? " top" : ""}">${medal}</span>
+          <span class="ranknum${rank <= 3 ? " top" : ""}">${medal}</span>
           ${moveTag(row.move)}
           <span class="rname">${esc(row.name)}</span>
           ${row.submitted ? "" : '<span class="badge warn">ikke levert</span>'}
           <span class="rpts">${row.total} p</span>
           <span class="rank-caret${open ? " open" : ""}" aria-hidden="true">›</span></div>${detail}`;
       }).join("") + `</div>`;
+  }
   return banner("Resultatliste", "Poengene oppdateres når resultater legges inn.", state.role === "admin" ? "nav-admin" : state.role ? "nav-predict" : null) + fixtureWidget() + scorerCard() + body;
 }
 
@@ -785,10 +789,17 @@ function pickSummary(pred, results, det) {
   const d = det || null;
   const anyAwardFact = res.awards && Object.values(res.awards).some((v) => (v || "").trim());
   const anyGroupFact = res.groups && Object.keys(res.groups).some((g) => res.groups[g]);
-  /* én knockout-runde: sentrert overskrift (med poeng) + boks med chips */
-  const koRound = (head, chips, show, ptsEarned, max, big) => `
+  /* fasit-rad: hvem som faktisk gikk videre i en runde (nøytrale chips) */
+  const factChips = (actual) => {
+    if (!Array.isArray(actual) || !actual.length) return "";
+    return `<div class="mini-fasit">Fasit – gikk videre</div>
+      <div class="detail ko-box">${actual.map((t) => TEAMS[t] ? `<span class="chip">${flag(t)} ${esc(TEAMS[t].n)}</span>` : "").join("")}</div>`;
+  };
+  /* én knockout-runde: sentrert overskrift (med poeng) + boks med chips + fasit */
+  const koRound = (head, chips, show, ptsEarned, max, big, actual) => `
     <div class="round-head"><span>${head}</span>${show && d ? `<span class="sec-pts">${ptsEarned}/${max} p</span>` : ""}</div>
-    <div class="detail ko-box${big ? " final-box" : ""}">${chips || "–"}</div>`;
+    <div class="detail ko-box${big ? " final-box" : ""}">${chips || "–"}</div>
+    ${factChips(actual)}`;
   return `
     <div class="detail">
       ${secHead("Gruppene slik de tippet dem", d ? d.gruppe.pts : 0, 96, !!d)}
@@ -801,15 +812,16 @@ function pickSummary(pred, results, det) {
       </div>
       ${secHead("Treere videre", d ? d.tredje.pts : 0, 8, !!d)}
       <div>${listVs(pred.thirds || [], res.thirds) || "–"}</div>
+      ${factChips(res.thirds)}
     </div>
     <div class="ko-title">Knockout-stage</div>
-    ${koRound("Åttedelsfinalen", listVs(bk.stage.r16, stages.r16), !!d, d ? d.r16.pts : 0, 32)}
-    ${koRound("Kvartfinalen", listVs(bk.stage.qf, stages.qf), !!d, d ? d.qf.pts : 0, 32)}
-    ${koRound("Semifinalen", listVs(bk.stage.sf, stages.sf), !!d, d ? d.sf.pts : 0, 24)}
-    ${koRound("Finalen", listVs(bk.stage.fin, stages.fin), !!d, d ? d.fin.pts : 0, 16, true)}
+    ${koRound("Åttedelsfinalen", listVs(bk.stage.r16, stages.r16), !!d, d ? d.r16.pts : 0, 32, false, stages.r16)}
+    ${koRound("Kvartfinalen", listVs(bk.stage.qf, stages.qf), !!d, d ? d.qf.pts : 0, 32, false, stages.qf)}
+    ${koRound("Semifinalen", listVs(bk.stage.sf, stages.sf), !!d, d ? d.sf.pts : 0, 24, false, stages.sf)}
+    ${koRound("Finalen", listVs(bk.stage.fin, stages.fin), !!d, d ? d.fin.pts : 0, 16, true, stages.fin)}
     ${champ ? `<div class="trophy-line">🏆 Tippet verdensmester: ${flag(champ, true)} ${esc(TEAMS[champ].n)}
       ${d ? `<span class="sec-pts" style="margin-left:auto">${d.win.pts}/10 p</span>` : ""}</div>` : ""}
-    ${koRound("Bronsefinalen", bk.stage.bronze.length ? listVs(bk.stage.bronze, res.bronze ? [res.bronze] : null) : "", !!d, d ? d.bronze.pts : 0, 4)}
+    ${koRound("Bronsefinalen", bk.stage.bronze.length ? listVs(bk.stage.bronze, res.bronze ? [res.bronze] : null) : "", !!d, d ? d.bronze.pts : 0, 4, false, res.bronze ? [res.bronze] : null)}
     <div class="round-head"><span>Premier</span>${d ? `<span class="sec-pts">${d.priser.pts}/20 p</span>` : ""}</div>
     <div class="detail">${AWARDS.map(awardLine).join("")}</div>`;
 }
