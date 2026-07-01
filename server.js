@@ -882,7 +882,10 @@ function applyResults(matches, standings) {
   if (r32teams.size && r.groups) {
     const top2 = new Set(GROUPS.flatMap((g) => (r.groups[g] || []).slice(0, 2)));
     const thirds = [...r32teams].filter((t) => !top2.has(t));
-    if (thirds.length) { r.thirds = thirds; summary.push(`Treere videre: ${thirds.length}.`); }
+    // Ikke overskriv manuelt valgte treere: fyll bare ut automatisk når lista er tom.
+    if (thirds.length && !(Array.isArray(r.thirds) && r.thirds.length)) {
+      r.thirds = thirds; summary.push(`Treere videre: ${thirds.length}.`);
+    }
   }
   if (winners.r32.length) { r.stages.r16 = winners.r32; summary.push(`Til åttedelsfinale: ${winners.r32.length}.`); }
   if (winners.r16.length) { r.stages.qf = winners.r16; summary.push(`Til kvartfinale: ${winners.r16.length}.`); }
